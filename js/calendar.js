@@ -25,13 +25,16 @@ function monthHTML(){
     let subTag = '';
     if (showL) {
       const ev = dayEvent(k);
+      const lu = lunarOf(k);
+      const nextLu = lunarOf(shift(k, 1));
+      const isLunarLast = !!(nextLu && nextLu.d === 1);
+      const isSolarLast = d === n;
       if (ev) {
-        subTag = `<span class="sub-lbl${ev.isHoli ? ' hl' : ''}">${esc(ev.name)}</span>`;
-      } else {
-        const lu = lunarOf(k);
-        if (lu && lu.d === 1) {
-          subTag = `<span class="sub-lbl lu">${lu.m}.1</span>`;
-        }
+        const showLuOnLast = (isSolarLast || isLunarLast) && !ev.isHoli && lu && lu.text;
+        const lbl = showLuOnLast ? lu.text : ev.name;
+        subTag = `<span class="sub-lbl${ev.isHoli ? ' hl' : (showLuOnLast ? ' lu' : '')}">${esc(lbl)}</span>`;
+      } else if (lu && (lu.d === 1 || isLunarLast || isSolarLast)) {
+        subTag = `<span class="sub-lbl lu">${esc(lu.text)}</span>`;
       }
     }
     h += `<button class="mc${k===td?' mt':''}${isRed(k)?' mh':isSat(k)?' mb':''}${k===sel?' ms':''}" data-a="mp" data-d="${k}" aria-label="${k}">${gd[k]?'<span class="gf" aria-label="목표 달성">🚩</span>':''}<b>${d}${hasD ? '<span class="cal-diary-icon" title="일기 작성됨">📝</span>' : ''}</b>${subTag}<span class="dt">${dotsFor(k)}</span><span class="mo">${S.moods[k]||''}</span></button>`;
@@ -54,7 +57,7 @@ function dayPanelHTML(){
 
 function calHTML(){
   const t = new Date(), cur = cm.y === t.getFullYear() && cm.m === t.getMonth();
-  return `<div id="ls"><div class="hd" style="margin-top:16px"><div><p class="mu" style="margin:0">${cm.y}년</p><div class="rw" style="align-items:center;gap:10px;margin:0"><h1 style="margin:0">${cm.m+1}월</h1>${goalSumHTML()}</div></div><div>${cur?'':'<button class="tx" data-a="mtoday">오늘</button>'}<button class="nv" data-a="mm" data-n="-1" aria-label="지난달">‹</button><button class="nv" data-a="mm" data-n="1" aria-label="다음달">›</button></div></div>${monthHTML()}</div>`;
+  return `<div id="ls"><div class="hd" style="margin-top:16px"><div><p class="mu" style="margin:0">${cm.y}년</p><div class="rw" style="align-items:center;gap:10px;margin:0"><h1 style="margin:0">${cm.m+1}월</h1>${goalSumHTML()}</div></div><div style="display:flex;align-items:center">${cur?'':'<button class="tx" data-a="mtoday">오늘</button>'}<button class="nv" data-a="calsrch" aria-label="기록 검색" title="일기·일정 검색" style="font-size:17px">🔍</button><button class="nv" data-a="mm" data-n="-1" aria-label="지난달">‹</button><button class="nv" data-a="mm" data-n="1" aria-label="다음달">›</button></div></div>${monthHTML()}</div>`;
 }
 
 /* 2. 월간 목표 */
@@ -329,5 +332,288 @@ if (SH) {
     if (i === 'r-d') R.detail = e.target.value;
     if (i === 'r-n') R.every = Math.floor(+e.target.value);
     if (i === 'r-s') R.start = e.target.value;
+  });
+}
+
+/* 5. 달력 통합 검색 (일기 제목·내용 & 일정) */
+let SRCH = false, SRCH_Q = '', SRCH_TAB = 'all';
+
+function srchHighlight(text, q){
+  const raw = String(text || '');
+  if (!q) return esc(raw);
+  const qLower = q.toLowerCase();
+  const rLower = raw.toLowerCase();
+  let out = '', pos = 0, idx;
+  while ((idx = rLower.indexOf(qLower, pos)) !== -1) {
+    out += esc(raw.slice(pos, idx)) + `<mark class="srch-hl">${esc(raw.slice(idx, idx + q.length))}</mark>`;
+    pos = idx + q.length;
+  }
+  return out + esc(raw.slice(pos));
+}
+
+function srchSnippet(text, q){
+  const clean = String(text || '').replace(/\s+/g, ' ').trim();
+  if (!clean) return '';
+  if (!q) return clean.length > 68 ? clean.slice(0, 68) + '…' : clean;
+  const idx = clean.toLowerCase().indexOf(q.toLowerCase());
+  if (idx === -1) return clean.length > 68 ? clean.slice(0, 68) + '…' : clean;
+  const start = Math.max(0, idx - 22);
+  const end = Math.min(clean.length, idx + q.length + 46);
+  return (start > 0 ? '…' : '') + clean.slice(start, end) + (end < clean.length ? '…' : '');
+}
+
+function collectSearchMatches(){
+  const q = SRCH_Q.trim();
+  const ql = q.toLowerCase();
+  const isLocked = !!(S.cfg && S.cfg.lock && (typeof U === 'undefined' || !U));
+
+  const diaries = [];
+  if (!isLocked) {
+    const keys = Object.keys(S.diary || {}).filter(k => {
+      if (typeof hasDiary === 'function') return hasDiary(k);
+      const d = S.diary[k];
+      return !!(d && ((d.title && d.title.trim()) || (d.text && d.text.trim()) || (d.photos && d.photos.length)));
+    }).sort((a, b) => b.localeCompare(a));
+
+    keys.forEach(k => {
+      const dy = S.diary[k];
+      const title = dy.title || '';
+      const text = dy.text || '';
+      const wx = dy.weather || '';
+      const dateDot = k.replace(/-/g, '.');
+      if (!ql || title.toLowerCase().includes(ql) || text.toLowerCase().includes(ql) || wx.toLowerCase().includes(ql) || k.includes(ql) || dateDot.includes(ql)) {
+        diaries.push({ date: k, dy });
+      }
+    });
+  }
+
+  const items = [];
+  if (ql) {
+    (S.items || []).slice().sort((a, b) => (b.date || '').localeCompare(a.date || '') || (a.time || '').localeCompare(b.time || '')).forEach(it => {
+      const t = it.title || '', d = it.detail || '', dt = it.date || '';
+      if (t.toLowerCase().includes(ql) || d.toLowerCase().includes(ql) || dt.includes(ql)) {
+        items.push({ kind: 'item', item: it });
+      }
+    });
+    (S.reps || []).forEach(r => {
+      const t = r.title || '', d = r.detail || '';
+      if (t.toLowerCase().includes(ql) || d.toLowerCase().includes(ql)) {
+        items.push({ kind: 'rep', rep: r });
+      }
+    });
+  }
+
+  return { diaries, items, isLocked, q };
+}
+
+function searchTabsAndBodyHTML(){
+  const { diaries, items, isLocked, q } = collectSearchMatches();
+  const showDiary = SRCH_TAB === 'all' || SRCH_TAB === 'diary';
+  const showItem = SRCH_TAB === 'all' || SRCH_TAB === 'item';
+
+  const tabsHtml = `
+    <div class="srch-tabs">
+      <button type="button" class="ch${SRCH_TAB==='all'?' on':''}" data-a="srch_tab" data-t="all">전체 (${(isLocked ? 0 : diaries.length) + items.length})</button>
+      <button type="button" class="ch${SRCH_TAB==='diary'?' on':''}" data-a="srch_tab" data-t="diary">📖 일기 (${isLocked ? '🔒' : diaries.length})</button>
+      <button type="button" class="ch${SRCH_TAB==='item'?' on':''}" data-a="srch_tab" data-t="item">📅 일정 (${items.length})</button>
+    </div>
+  `;
+
+  let bodyHtml = '';
+  if (showDiary && isLocked) {
+    bodyHtml += `
+      <div class="srch-lock-box">
+        <div style="font-size:13px;font-weight:600;margin-bottom:4px">🔒 일기장이 잠겨 있어요</div>
+        <p class="mu" style="font-size:12px;margin:0 0 8px">작성한 일기 제목과 내용을 검색하려면 비밀번호를 입력해 주세요.</p>
+        <div class="rw" style="gap:6px">
+          <input id="srch-pw" class="in" type="password" placeholder="비밀번호" style="margin:0;flex:1" autocomplete="off" aria-label="일기 비밀번호">
+          <button type="button" class="ch on" data-a="srch_unlock" style="flex:none">열기</button>
+        </div>
+        <p id="srch-pwm" class="mu" style="font-size:12px;color:var(--no);margin:4px 0 0"></p>
+      </div>
+    `;
+  }
+
+  if (showDiary && !isLocked) {
+    const shownDiaries = q ? diaries : diaries.slice(0, 15);
+    if (!q && shownDiaries.length > 0) {
+      bodyHtml += `<p class="mu" style="font-size:12px;margin:2px 0 8px">최근 작성한 일기 (${shownDiaries.length}편) · 검색어를 입력하면 전체 일기에서 찾아요</p>`;
+    }
+    if (shownDiaries.length > 0) {
+      bodyHtml += shownDiaries.map(({ date, dy }) => {
+        const dObj = dkey(date);
+        const dateStr = `${dObj.getFullYear()}.${pad(dObj.getMonth() + 1)}.${pad(dObj.getDate())} (${WD[dObj.getDay()]})`;
+        const titleTxt = (dy.title && dy.title.trim()) ? dy.title : '(제목 없음)';
+        const snippet = srchSnippet(dy.text || '', q);
+        const photoCnt = (dy.photos && dy.photos.length) ? dy.photos.length : 0;
+        return `
+          <button type="button" class="srch-card" data-a="srch_gody" data-d="${date}">
+            <div class="srch-meta">
+              <span>${dateStr}${dy.weather ? ' · ' + esc(dy.weather) : ''}${photoCnt ? ' · 📷' + photoCnt : ''}</span>
+              <span class="srch-badge">일기</span>
+            </div>
+            <div class="srch-title">${srchHighlight(titleTxt, q)}</div>
+            ${snippet ? `<p class="srch-body">${srchHighlight(snippet, q)}</p>` : ''}
+          </button>
+        `;
+      }).join('');
+    } else if (SRCH_TAB === 'diary' || (SRCH_TAB === 'all' && !items.length)) {
+      bodyHtml += `<p class="mu" style="text-align:center;padding:24px 0;font-size:13px">${q ? `'${esc(q)}'에 해당하는 일기가 없어요.` : '아직 작성된 일기가 없어요.'}</p>`;
+    }
+  }
+
+  if (showItem) {
+    if (!q) {
+      if (SRCH_TAB === 'item') {
+        bodyHtml += `<p class="mu" style="text-align:center;padding:24px 0;font-size:13px">일정 제목이나 메모 키워드를 입력하면 찾아드려요 🔍</p>`;
+      }
+    } else if (items.length > 0) {
+      bodyHtml += items.map(entry => {
+        if (entry.kind === 'rep') {
+          const r = entry.rep;
+          const snippet = srchSnippet(r.detail || '', q);
+          return `
+            <button type="button" class="srch-card" data-a="srch_gorep" data-id="${r.id}">
+              <div class="srch-meta">
+                <span>↻ ${rdays(r)} · ${fmtTime(r.time)}</span>
+                <span class="srch-badge item">반복 일정</span>
+              </div>
+              <div class="srch-title">${srchHighlight(r.title || '', q)}</div>
+              ${snippet ? `<p class="srch-body">${srchHighlight(snippet, q)}</p>` : ''}
+            </button>
+          `;
+        }
+        const it = entry.item;
+        const dObj = dkey(it.date);
+        const dateStr = `${dObj.getFullYear()}.${pad(dObj.getMonth() + 1)}.${pad(dObj.getDate())} (${WD[dObj.getDay()]})`;
+        const snippet = srchSnippet(it.detail || '', q);
+        return `
+          <button type="button" class="srch-card" data-a="srch_goitem" data-d="${it.date}">
+            <div class="srch-meta">
+              <span>${dateStr} · ${fmtTime(it.time)}${it.done ? ' · ✓ 완료' : ''}</span>
+              <span class="srch-badge item">일정</span>
+            </div>
+            <div class="srch-title">${srchHighlight(it.title || '', q)}</div>
+            ${snippet ? `<p class="srch-body">${srchHighlight(snippet, q)}</p>` : ''}
+          </button>
+        `;
+      }).join('');
+    } else if (SRCH_TAB === 'item') {
+      bodyHtml += `<p class="mu" style="text-align:center;padding:24px 0;font-size:13px">'${esc(q)}'에 해당하는 일정이 없어요.</p>`;
+    }
+  }
+
+  return { tabsHtml, bodyHtml };
+}
+
+function updateSearchResults(){
+  const tabsWrap = $('srch-tabs-wrap');
+  const resWrap = $('srch-results-wrap');
+  const clearBtn = $('srch-clear-btn');
+  if (clearBtn) clearBtn.style.display = SRCH_Q ? 'inline-flex' : 'none';
+  if (!tabsWrap || !resWrap) return;
+  const { tabsHtml, bodyHtml } = searchTabsAndBodyHTML();
+  tabsWrap.innerHTML = tabsHtml;
+  resWrap.innerHTML = bodyHtml;
+}
+
+function drawSearch(){
+  SRCH = true;
+  if (!SH) return;
+  const { tabsHtml, bodyHtml } = searchTabsAndBodyHTML();
+  SH.innerHTML = `
+    <div class="ov" data-a="ovx">
+      <div class="sh" role="dialog" aria-modal="true" aria-label="기록 검색">
+        <div class="hd">
+          <div>
+            <p class="mu" style="margin:0">달력 · 일기 · 일정</p>
+            <b style="font-size:18px;font-weight:500">내 기록 검색하기 🔍</b>
+          </div>
+          <button type="button" class="ch" data-a="srch_close" style="min-height:36px;padding:0 12px;font-size:13px">닫기</button>
+        </div>
+        <div class="srch-bar">
+          <span style="font-size:15px;opacity:.6">🔍</span>
+          <input id="srch-in" type="search" value="${esc(SRCH_Q)}" placeholder="제목, 일기 내용, 일정 키워드를 입력하세요" aria-label="검색어 입력" autocomplete="off">
+          <button type="button" id="srch-clear-btn" class="tx" data-a="srch_clear" style="display:${SRCH_Q?'inline-flex':'none'};align-items:center;min-height:34px;font-size:12px">지우기</button>
+        </div>
+        <div id="srch-tabs-wrap">${tabsHtml}</div>
+        <div id="srch-results-wrap" class="srch-results">${bodyHtml}</div>
+      </div>
+    </div>
+  `;
+  const inp = $('srch-in');
+  if (inp) {
+    setTimeout(() => { try { inp.focus(); } catch(e) {} }, 40);
+  }
+}
+
+A.calsrch = () => {
+  SRCH = true;
+  SRCH_TAB = 'all';
+  try { history.pushState({ modal: 'search' }, ''); } catch (e) {}
+  drawSearch();
+};
+A.srch_close = () => { SRCH = false; closeSheet(); };
+A.srch_tab = d => { SRCH_TAB = d.t || 'all'; updateSearchResults(); };
+A.srch_clear = () => {
+  SRCH_Q = '';
+  const inp = $('srch-in');
+  if (inp) { inp.value = ''; inp.focus(); }
+  updateSearchResults();
+};
+A.srch_gody = d => {
+  if (!d || !d.d) return;
+  SRCH = false;
+  closeSheet();
+  if (typeof EDITING_DAY !== 'undefined') EDITING_DAY = null;
+  setSel(d.d);
+  A.tab({ t: '기록' });
+  toast(`[${d.d}] 일기로 이동했어요 📖`);
+};
+A.srch_goitem = d => {
+  if (!d || !d.d) return;
+  SRCH = false;
+  closeSheet();
+  const dt = dkey(d.d);
+  cm = { y: dt.getFullYear(), m: dt.getMonth() };
+  setSel(d.d);
+  DY = true;
+  render();
+};
+A.srch_gorep = d => {
+  if (!d || !d.id) return;
+  SRCH = false;
+  A.redit({ id: d.id });
+};
+A.srch_unlock = async () => {
+  const pwEl = $('srch-pw'), msgEl = $('srch-pwm');
+  if (!pwEl) return;
+  const p = pwEl.value;
+  if (S.cfg.pw) {
+    if (await hash(p) === S.cfg.pw) {
+      if (typeof U !== 'undefined') U = true;
+      updateSearchResults();
+      toast('일기장 잠금이 해제되었어요 🔓');
+    } else if (msgEl) {
+      msgEl.textContent = '비밀번호가 달라요.';
+    }
+  } else {
+    if (typeof U !== 'undefined') U = true;
+    updateSearchResults();
+  }
+};
+
+if (SH) {
+  SH.addEventListener('input', e => {
+    if (e.target && e.target.id === 'srch-in') {
+      SRCH_Q = e.target.value;
+      updateSearchResults();
+    }
+  });
+  SH.addEventListener('keydown', e => {
+    if (e.target && e.target.id === 'srch-pw' && e.key === 'Enter') {
+      e.preventDefault();
+      A.srch_unlock();
+    }
   });
 }

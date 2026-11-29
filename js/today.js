@@ -103,6 +103,7 @@ function closeSheet(){
   const back = DY && (T || R);
   T = null;
   R = null;
+  if (typeof SRCH !== 'undefined') SRCH = false;
   if (SH) SH.innerHTML = '';
   if (back && typeof drawDay === 'function') drawDay();
   else { DY = false; GS = false; GE = null; }

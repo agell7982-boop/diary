@@ -1,7 +1,7 @@
 {
-  "version": "2.6.0",
-  "buildDate": "2026-11-17",
-  "releaseNotes": "초경량 음력(초하루/상세), 24절기(입춘/하지/입동 등) 및 주요 기념일(어버이날/스승의날 등) 표시 지원 및 설정 토글 추가",
+  "version": "2.7.0",
+  "buildDate": "2026-11-29",
+  "releaseNotes": "1) 화면 꺼짐·백그라운드 상태에서도 사용자가 선택한 음악(MP3)으로 정시 알람 재생 지원(네이티브 AlarmManager + MediaPlayer 엔진 탑재) 2) 달력 음력/양력 마지막 날 날짜 표기 추가 3) 달력 메뉴 내 일기·일정 통합 검색 기능(키워드 하이라이트 & 잠금 해제 지원) 추가",
   "apkUrl": "https://github.com/agell7982-boop/diary/raw/main/diary-debug.apk",
   "apkShortUrl": "https://is.gd/mydiaryapk"
 }

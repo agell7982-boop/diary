@@ -11,7 +11,8 @@ function render(){
   const winTop=window.scrollY||document.documentElement.scrollTop;
 
   app.innerHTML=(tab==='일정'?headHTML()+weekHTML()+`<div id="ls">${itemsListHTML()}</div>${repListHTML()}`+barHTML():tab==='달력'?calHTML():tab==='기록'?recHTML():tab==='설정'?setHTML():`<div class="hd"><h1>${tab}</h1></div><p class="mu" style="margin-top:24px">${NEXT[tab]}</p><div id="ls"></div>`)+tabsHTML();
-  if(tab==='달력'&&DY&&!T&&!R)drawDay();
+  if(tab==='달력'&&typeof SRCH!=='undefined'&&SRCH&&!T&&!R&&typeof drawSearch==='function')drawSearch();
+  else if(tab==='달력'&&DY&&!T&&!R)drawDay();
 
   // 리렌더링 후 스크롤 위치 즉시 복원 (화면 튐 방지)
   requestAnimationFrame(()=>{
@@ -135,8 +136,14 @@ A.tab=(d, fromBack=false)=>{
 
 // 시작
 load();migGoals();applyCfg();render();wxLoad();syInit();
+if(typeof initNativeAlarmListeners==='function') initNativeAlarmListeners();
+if(typeof syncCustomAudioToNativeIfNeeded==='function') syncCustomAudioToNativeIfNeeded();
+if(typeof syncScheduledNotifications==='function') syncScheduledNotifications();
 setInterval(checkAlarms, 3000);
-setTimeout(checkAlarms, 500);
+setTimeout(async()=>{
+  if(typeof consumeNativeFiredAlarms==='function') await consumeNativeFiredAlarms();
+  checkAlarms();
+}, 500);
 setTimeout(()=>{ if(typeof checkForUpdates==='function') checkForUpdates(false); }, 2500);
 
 if('serviceWorker' in navigator){
@@ -187,6 +194,11 @@ function closeTopOverlay(){
   if(typeof DY !== 'undefined' && DY){
     DY = false;
     render();
+    return true;
+  }
+  if(typeof SRCH !== 'undefined' && SRCH){
+    SRCH = false;
+    closeSheet();
     return true;
   }
   if(typeof GS !== 'undefined' && GS){
@@ -259,11 +271,15 @@ window.addEventListener('popstate', () => {
   }
 });
 
-window.addEventListener('focus', checkAlarms);
-window.addEventListener('pageshow', checkAlarms);
-document.addEventListener('visibilitychange', ()=>{
+async function handleResumeAlarmSync(){
+  if(typeof consumeNativeFiredAlarms==='function') await consumeNativeFiredAlarms();
+  checkAlarms();
+}
+window.addEventListener('focus', handleResumeAlarmSync);
+window.addEventListener('pageshow', handleResumeAlarmSync);
+document.addEventListener('visibilitychange', async()=>{
   if(!document.hidden){
-    checkAlarms();
+    await handleResumeAlarmSync();
     syncScheduledNotifications();
     updateBgKeepAlive();
   }else{

@@ -94,6 +94,11 @@ function stopAlarmSound(){
   if(curAudioNode){try{curAudioNode.stop()}catch(e){};curAudioNode=null}
   if(activeAudioCtx){try{activeAudioCtx.close()}catch(e){};activeAudioCtx=null;activeMasterGain=null}
   if(isPreviewPlaying){isPreviewPlaying=false;updatePreviewBtnUI()}
+  try{
+    if(typeof window!=='undefined'&&window.Capacitor&&window.Capacitor.Plugins&&window.Capacitor.Plugins.DiaryAlarm){
+      window.Capacitor.Plugins.DiaryAlarm.stopAlarm().catch(()=>{});
+    }
+  }catch(e){}
 }
 
 function updatePlayingVolume(rawVol){

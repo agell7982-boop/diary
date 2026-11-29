@@ -336,6 +336,71 @@ async function runTest() {
     })()
   `, ctx);
 
+  console.log('\n--- 8. LUNAR LAST DAY & CALENDAR SEARCH TESTS ---');
+  await vm.runInContext(`
+    (async () => {
+      // 1) Check lunar last day rendering in monthHTML (November 2026: 30 days, February 2026: 28 days)
+      S.cfg.showLunar = true;
+      cm = { y: 2026, m: 10 }; // Nov 2026 (has 30 days)
+      const novHtml = monthHTML();
+      const novLastLu = lunarOf('2026-11-30').text;
+      if (!novHtml.includes(novLastLu)) {
+        throw new Error('Nov 30 lunar date missing: ' + novLastLu);
+      }
+      console.log('Nov 30 lunar label present:', novLastLu);
+
+      // 2) Check lunar month last day (day before next lunar 1st)
+      let foundLunarLast = false;
+      for (let d = 1; d <= 30; d++) {
+        const k = ymd(new Date(2026, 10, d));
+        const nx = lunarOf(shift(k, 1));
+        if (nx.d === 1) {
+          const curLu = lunarOf(k).text;
+          if (!novHtml.includes(curLu)) throw new Error('Lunar month last day missing: ' + curLu);
+          console.log('Lunar month last day label present:', k, '->', curLu);
+          foundLunarLast = true;
+          break;
+        }
+      }
+      if (!foundLunarLast) throw new Error('Could not verify lunar month last day');
+
+      // 3) Check Calendar Search (diary + schedule + lock security)
+      S.diary['2026-11-29'] = { title: '제주도 여행 기록', text: '바다 바람이 참 좋았던 하루였다.', weather: '☀️ 맑음', photos: [] };
+      S.cfg.lock = true;
+      U = false;
+      A.calsrch();
+      if (!SRCH) throw new Error('Search modal failed to open');
+      const lockedRes = collectSearchMatches();
+      if (!lockedRes.isLocked || lockedRes.diaries.length !== 0) {
+        throw new Error('Locked diary leaked into search results!');
+      }
+      console.log('Search respects diary lock when locked: PASS');
+
+      // Unlock and search keyword
+      U = true;
+      SRCH_Q = '제주도';
+      const unlockedRes = collectSearchMatches();
+      if (unlockedRes.diaries.length !== 1 || unlockedRes.diaries[0].date !== '2026-11-29') {
+        throw new Error('Diary search failed after unlock');
+      }
+      const { bodyHtml } = searchTabsAndBodyHTML();
+      if (!bodyHtml.includes('<mark class="srch-hl">제주도</mark>')) {
+        throw new Error('Search keyword highlight missing');
+      }
+      console.log('Diary search & highlight after unlock: PASS');
+
+      // Schedule search
+      SRCH_Q = '테스트 일정';
+      const itemRes = collectSearchMatches();
+      if (itemRes.items.length < 1) throw new Error('Schedule search failed');
+      console.log('Schedule search match count:', itemRes.items.length);
+
+      A.srch_close();
+      if (SRCH !== false) throw new Error('Search failed to close');
+      console.log('Search close: PASS');
+    })()
+  `, ctx);
+
   console.log('\n=======================================');
   console.log('ALL INTEGRATION TESTS PASSED 100%!');
   console.log('=======================================');

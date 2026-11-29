@@ -12,14 +12,25 @@ const GRAD_PRESETS=[
 ];
 
 let TEMP_CFG=null, TEMP_SND=null, TEMP_VOL=null, COLOR_DETAIL_OPEN=false, PW_BOX_OPEN=false, EMAIL_LOGIN_OPEN=false, ALARM_GUIDE_OPEN=false;
+let NATIVE_ALARM_STATUS={checked:false, canScheduleExactAlarms:true, ignoringBatteryOptimizations:true, notificationsEnabled:true, alarmStreamVolume:1};
+function refreshNativeAlarmStatus(){
+  const da=typeof getDiaryAlarmPlugin==='function'?getDiaryAlarmPlugin():null;
+  if(!da)return;
+  da.getNativeStatus().then(st=>{
+    if(st){
+      NATIVE_ALARM_STATUS=Object.assign({checked:true},st);
+      if(typeof tab!=='undefined'&&tab==='설정'&&typeof render==='function')render();
+    }
+  }).catch(()=>{});
+}
 let SET_SEC_OPEN={account:false,theme:false,alarm:false,daily:false,font:false,lock:false};
 const SOUND_NAMES={chime:'맑은 차임 (기본)',beep:'디지털 시계 비프',bell:'부드러운 종소리',marimba:'경쾌한 마림바',custom:'내 음원 파일'};
-const APP_CURRENT_VERSION = '2.6.0';
+const APP_CURRENT_VERSION = '2.7.0';
 let UPDATE_STATUS = {
   checked: false,
   hasUpdate: false,
   latestVersion: APP_CURRENT_VERSION,
-  buildDate: '2026-11-17',
+  buildDate: '2026-11-29',
   notes: '',
   apkUrl: 'https://github.com/agell7982-boop/diary/raw/main/diary-debug.apk',
   apkShortUrl: 'https://is.gd/mydiaryapk',
@@ -409,6 +420,14 @@ ${UPDATE_STATUS.hasUpdate ? `
 
       <!-- 꺼진 상태 / 백그라운드 알람 가이드 및 5초 테스트 -->
       <div class="set-col" style="margin-top:6px">
+        ${isNativeApp() && NATIVE_ALARM_STATUS.checked && (!NATIVE_ALARM_STATUS.ignoringBatteryOptimizations || !NATIVE_ALARM_STATUS.canScheduleExactAlarms || NATIVE_ALARM_STATUS.alarmStreamVolume === 0) ? `
+          <div style="background:color-mix(in srgb,var(--no) 12%,var(--sf));border:1px solid color-mix(in srgb,var(--no) 35%,var(--bd));border-radius:14px;padding:12px 14px;margin-bottom:10px;font-size:12px;line-height:1.5">
+            <b style="color:var(--tx);display:block;margin-bottom:4px">⚠️ 화면 꺼짐 시 정시 알람을 위한 기기 점검</b>
+            ${!NATIVE_ALARM_STATUS.ignoringBatteryOptimizations ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px"><span class="mu">배터리 절전 제한으로 알람이 지연될 수 있어요</span><button class="ch on" data-a="reqbattery" style="flex:none;font-size:12px;padding:0 12px">절전 예외 허용</button></div>` : ''}
+            ${!NATIVE_ALARM_STATUS.canScheduleExactAlarms ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px"><span class="mu">정확한 알람 및 리마인더 권한이 필요해요</span><button class="ch on" data-a="reqexact" style="flex:none;font-size:12px;padding:0 12px">권한 켜기</button></div>` : ''}
+            ${NATIVE_ALARM_STATUS.alarmStreamVolume === 0 ? `<div class="mu" style="margin-top:6px;color:var(--no)">🔇 현재 스마트폰 시스템의 <b>'알람' 음량이 0</b>입니다. 폰 볼륨 버튼으로 알람 음량을 올려주세요.</div>` : ''}
+          </div>
+        ` : ''}
         <div style="display:flex;justify-content:space-between;align-items:center">
           <div>
             <div style="font-size:14px;font-weight:500">📱 꺼진 상태 / 백그라운드 알람 가이드</div>
@@ -624,7 +643,15 @@ A.lunartog=()=>{
   render();
   toast(S.cfg.showLunar ? '음력 및 절기·기념일을 표시해요 ✨' : '음력 및 절기·기념일 표시를 껐어요');
 };
-A.settog=d=>{const s=d.sec;if(s){SET_SEC_OPEN[s]=!SET_SEC_OPEN[s];render()}};
+A.settog=d=>{const s=d.sec;if(s){SET_SEC_OPEN[s]=!SET_SEC_OPEN[s];if(s==='alarm'&&SET_SEC_OPEN[s])refreshNativeAlarmStatus();render()}};
+A.reqbattery=async()=>{
+  const da=typeof getDiaryAlarmPlugin==='function'?getDiaryAlarmPlugin():null;
+  if(da){await da.requestBatteryExemption().catch(()=>{});setTimeout(refreshNativeAlarmStatus,1200);}
+};
+A.reqexact=async()=>{
+  const da=typeof getDiaryAlarmPlugin==='function'?getDiaryAlarmPlugin():null;
+  if(da){await da.openExactAlarmSettings().catch(()=>{});setTimeout(refreshNativeAlarmStatus,1200);}
+};
 A.bgalmtog=async()=>{
   if(isNativeApp()){
     if(window.Capacitor && window.Capacitor.isPluginAvailable('LocalNotifications')){
@@ -702,6 +729,10 @@ A.sendsave=()=>{
   if(TEMP_VOL!==null){S.cfg.alarmVol=TEMP_VOL;TEMP_VOL=null;changed=true}
   if(changed){
     save();
+    const da=typeof getDiaryAlarmPlugin==='function'?getDiaryAlarmPlugin():null;
+    if(da){
+      da.setSoundConfig({soundType:S.cfg.alarmSound||'chime',volume:S.cfg.alarmVol!==undefined?S.cfg.alarmVol:80}).catch(()=>{});
+    }
     render();
     toast('알람 소리 및 음량이 성공적으로 저장되었어요 🔔');
   }else{
@@ -717,6 +748,32 @@ A.sndcancel=()=>{
 };
 A.testbg=async()=>{
   if(isNativeApp()){
+    const da = typeof getDiaryAlarmPlugin==='function' ? getDiaryAlarmPlugin() : null;
+    if(da){
+      try{
+        if(window.Capacitor && window.Capacitor.isPluginAvailable('LocalNotifications')){
+          const { LocalNotifications } = window.Capacitor.Plugins;
+          const perm = await LocalNotifications.checkPermissions();
+          if(perm.display !== 'granted'){
+            const req = await LocalNotifications.requestPermissions();
+            if(req.display !== 'granted'){
+              toast('안드로이드 알림 권한을 먼저 허용해 주세요');
+              return;
+            }
+          }
+        }
+        const snd = TEMP_SND || S.cfg.alarmSound || 'chime';
+        const vol = TEMP_VOL !== null ? TEMP_VOL : (S.cfg.alarmVol !== undefined ? S.cfg.alarmVol : 80);
+        if(snd === 'custom' && typeof syncCustomAudioToNativeIfNeeded === 'function'){
+          await syncCustomAudioToNativeIfNeeded();
+        }
+        await da.testNativeAlarm({ delaySec: 5, soundType: snd, volume: vol });
+        toast('5초 뒤 선택한 알람 소리로 시스템 알람이 울려요! 지금 바로 화면을 끄고 확인해 보세요 🔔');
+        return;
+      }catch(e){
+        console.warn('Native DiaryAlarm test error:', e);
+      }
+    }
     if(window.Capacitor && window.Capacitor.isPluginAvailable('LocalNotifications')){
       const { LocalNotifications } = window.Capacitor.Plugins;
       try{
@@ -893,10 +950,15 @@ AF.onchange=async()=>{
       S.cfg.customAudioName=f.name;
       S.cfg.alarmSound='custom'; // 즉시 저장 반영
       TEMP_SND='custom';
+      const v=TEMP_VOL!==null?TEMP_VOL:(S.cfg.alarmVol!==undefined?S.cfg.alarmVol:80);
+      const da=typeof getDiaryAlarmPlugin==='function'?getDiaryAlarmPlugin():null;
+      if(da){
+        await da.saveCustomAudio({base64:dataUrl,name:f.name}).catch(()=>{});
+        await da.setSoundConfig({soundType:'custom',volume:v}).catch(()=>{});
+      }
       save();
       render();
       toast(`🎵 [${f.name}] 음악이 알람 소리로 등록 및 저장되었어요!`);
-      const v=TEMP_VOL!==null?TEMP_VOL:(S.cfg.alarmVol!==undefined?S.cfg.alarmVol:80);
       playAlarmSound('custom',v,true);
     }catch(e){
       toast('음원 저장 중 오류가 발생했어요');
@@ -911,6 +973,11 @@ A.audx=async()=>{
   delete S.cfg.customAudioName;
   if(S.cfg.alarmSound==='custom')S.cfg.alarmSound='chime';
   if(TEMP_SND==='custom')TEMP_SND='chime';
+  const da=typeof getDiaryAlarmPlugin==='function'?getDiaryAlarmPlugin():null;
+  if(da){
+    await da.clearCustomAudio().catch(()=>{});
+    await da.setSoundConfig({soundType:S.cfg.alarmSound||'chime',volume:S.cfg.alarmVol!==undefined?S.cfg.alarmVol:80}).catch(()=>{});
+  }
   save();
   render();
   toast('등록한 음원을 삭제했어요');

@@ -116,6 +116,21 @@ function triggerDailyRoutineAlarm(dr){
   showDailyRoutineModal(title, bodyText, dr.time);
 }
 
+function parseAlarmDateTime(dateStr, timeStr){
+  if(!dateStr || !timeStr) return NaN;
+  const dp = String(dateStr).split('-').map(Number);
+  const tp = String(timeStr).split(':').map(Number);
+  if(dp.length !== 3 || tp.length < 2 || dp.some(isNaN) || tp.some(isNaN)) return NaN;
+  return new Date(dp[0], dp[1] - 1, dp[2], tp[0], tp[1], 0, 0).getTime();
+}
+
+function getDiaryAlarmPlugin(){
+  if(typeof window !== 'undefined' && window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.DiaryAlarm){
+    return window.Capacitor.Plugins.DiaryAlarm;
+  }
+  return null;
+}
+
 function checkAlarms(){
   const now=Date.now();
   const fired=getFiredAlarms();
@@ -123,7 +138,7 @@ function checkAlarms(){
   // 1) 일반 일정 알람
   S.items.forEach(item=>{
     if(!item.time || item.alarm===null || item.done) return;
-    const itemDateTime=new Date(`${item.date}T${item.time}:00`).getTime();
+    const itemDateTime=parseAlarmDateTime(item.date, item.time);
     if(isNaN(itemDateTime)) return;
 
     const triggerTime=itemDateTime - (item.alarm * 60 * 1000);
@@ -144,7 +159,7 @@ function checkAlarms(){
     if(S.rdone && S.rdone[td+'|'+r.id]) return;
     if(S.skip && S.skip[td+'|'+r.id]) return;
 
-    const repDateTime=new Date(`${td}T${r.time}:00`).getTime();
+    const repDateTime=parseAlarmDateTime(td, r.time);
     if(isNaN(repDateTime)) return;
 
     const triggerTime=repDateTime - (r.alarm * 60 * 1000);
@@ -160,9 +175,9 @@ function checkAlarms(){
   // 3) 하루 일정 조절 알림 (데일리 루틴 알림)
   const dr=S.cfg && S.cfg.dailyRoutine;
   if(dr && dr.enabled && dr.time){
-    const drDateTime=new Date(`${td}T${dr.time}:00`).getTime();
+    const drDateTime=parseAlarmDateTime(td, dr.time);
     const key=`daily_routine_${td}_${dr.time}`;
-    if(now >= drDateTime && now < (drDateTime + 300000) && !fired[key]){
+    if(!isNaN(drDateTime) && now >= drDateTime && now < (drDateTime + 300000) && !fired[key]){
       markAlarmFired(key);
       triggerDailyRoutineAlarm(dr);
       updateBgKeepAlive();
@@ -218,108 +233,204 @@ async function ensureAlarmChannel(LocalNotifications){
   }
 }
 
-// 네이티브 Capacitor 안드로이드 시스템 알람 (앱이 완전히 꺼져 있어도 AlarmManager로 동작)
-async function syncNativeAlarms() {
-  if (typeof window === 'undefined' || !window.Capacitor || !window.Capacitor.isPluginAvailable('LocalNotifications')) {
-    return false;
+let _syncAlarmRunning = false;
+let _syncAlarmQueued = false;
+let _nativeListenersInit = false;
+
+function makeAlarmId(str){
+  let h = 0;
+  for (let i = 0; i < str.length; i++) h = (Math.imul(31, h) + str.charCodeAt(i)) | 0;
+  return (Math.abs(h % 2000000000)) + 100;
+}
+
+function collectUpcomingAlarms(daysAhead){
+  const now = Date.now(), maxFuture = now + (daysAhead || 7) * 86400 * 1000, fired = getFiredAlarms();
+  const list = [];
+
+  // 1) 일반 일정
+  (S.items || []).forEach(item => {
+    if (!item.time || item.alarm === null || item.alarm === undefined || item.done) return;
+    const itemDateTime = parseAlarmDateTime(item.date, item.time);
+    if (isNaN(itemDateTime)) return;
+    const triggerAt = itemDateTime - (item.alarm * 60 * 1000);
+    const key = `${item.id}_${triggerAt}`;
+    if (triggerAt > now && triggerAt < maxFuture && !fired[key]) {
+      const offsetStr = item.alarm === 0 ? '정시' : item.alarm + '분 전';
+      list.push({
+        id: makeAlarmId(key),
+        key,
+        triggerAt,
+        title: `[다이어리 알람] ${item.title}`,
+        body: `${item.date} ${fmtTime(item.time)} 일정 (${offsetStr})${item.detail ? ' · ' + item.detail : ''}`,
+        isDailyRoutine: false
+      });
+    }
+  });
+
+  // 2) 반복 일정
+  const dayCount = Math.max(2, daysAhead || 7);
+  for (let d = 0; d < dayCount; d++) {
+    const td = ymd(new Date(now + d * 864e5));
+    (S.reps || []).forEach(r => {
+      if (!r.time || r.alarm === null || r.alarm === undefined) return;
+      if (!repOn(r, td)) return;
+      if (S.rdone && S.rdone[td + '|' + r.id]) return;
+      if (S.skip && S.skip[td + '|' + r.id]) return;
+      const repDateTime = parseAlarmDateTime(td, r.time);
+      if (isNaN(repDateTime)) return;
+      const triggerAt = repDateTime - (r.alarm * 60 * 1000);
+      const key = `rep_${r.id}_${td}_${triggerAt}`;
+      if (triggerAt > now && triggerAt < maxFuture && !fired[key]) {
+        const offsetStr = r.alarm === 0 ? '정시' : r.alarm + '분 전';
+        list.push({
+          id: makeAlarmId(key),
+          key,
+          triggerAt,
+          title: `[다이어리 반복 알람] ${r.title}`,
+          body: `${td} ${fmtTime(r.time)} 반복 일정 (${offsetStr})${r.detail ? ' · ' + r.detail : ''}`,
+          isDailyRoutine: false
+        });
+      }
+    });
   }
-  const { LocalNotifications } = window.Capacitor.Plugins;
+
+  // 3) 하루 일정 조절 알림 (데일리 루틴)
+  const dr = S.cfg && S.cfg.dailyRoutine;
+  if (dr && dr.enabled && dr.time) {
+    for (let d = 0; d < dayCount; d++) {
+      const td = ymd(new Date(now + d * 864e5));
+      const drDateTime = parseAlarmDateTime(td, dr.time);
+      const key = `daily_routine_${td}_${dr.time}`;
+      if (!isNaN(drDateTime) && drDateTime > now && drDateTime < maxFuture && !fired[key]) {
+        list.push({
+          id: makeAlarmId(key),
+          key,
+          triggerAt: drDateTime,
+          title: `[${dr.title || '하루 일정 조절 알림'}] 📋`,
+          body: dr.msg || '오늘의 일정을 확인하고 하루 계획을 조절해 보세요! 📝',
+          isDailyRoutine: true
+        });
+      }
+    }
+  }
+
+  return list;
+}
+
+async function syncCustomAudioToNativeIfNeeded(){
+  const da = getDiaryAlarmPlugin();
+  if (!da || !S.cfg || S.cfg.alarmSound !== 'custom') return;
   try {
-    const perm = await LocalNotifications.checkPermissions();
-    if (perm.display !== 'granted') {
-      const req = await LocalNotifications.requestPermissions();
-      if (req.display !== 'granted') return false;
+    const st = await da.getNativeStatus();
+    if (st && !st.hasCustomAudioFile) {
+      const custom = await idb('get', 'alarmSoundCustom');
+      if (custom && custom.url) {
+        await da.saveCustomAudio({ base64: custom.url, name: custom.name || S.cfg.customAudioName || '' });
+      }
+    }
+  } catch (e) {
+    console.warn('Custom audio native sync error:', e);
+  }
+}
+
+async function consumeNativeFiredAlarms(){
+  const da = getDiaryAlarmPlugin();
+  if (!da) return;
+  try {
+    const res = await da.consumeFiredAlarms();
+    const items = (res && Array.isArray(res.items)) ? res.items : [];
+    items.forEach(it => {
+      if (it && it.key) markAlarmFired(it.key);
+    });
+  } catch (e) {
+    console.warn('consumeFiredAlarms error:', e);
+  }
+}
+
+function initNativeAlarmListeners(){
+  if (_nativeListenersInit) return;
+  const da = getDiaryAlarmPlugin();
+  if (!da || typeof da.addListener !== 'function') return;
+  _nativeListenersInit = true;
+
+  da.addListener('alarmFired', data => {
+    if (data && data.key) {
+      const fired = getFiredAlarms();
+      if (fired[data.key]) return;
+    }
+    checkAlarms();
+  });
+
+  da.addListener('alarmTapped', data => {
+    if (!data) return;
+    if (data.key) markAlarmFired(data.key);
+    stopAlarmSound();
+    if (data.isDailyRoutine) {
+      const dr = S.cfg && S.cfg.dailyRoutine ? S.cfg.dailyRoutine : { time: '08:30', title: '하루 일정 조절 알림', msg: data.body };
+      showDailyRoutineModal(data.title || dr.title || '하루 일정 조절 알림', data.body || dr.msg || '', dr.time || '08:30');
+    } else if (data.title) {
+      showAlarmModal(data.title, data.body || '', '');
+    }
+  });
+}
+
+// 네이티브 Capacitor 안드로이드 시스템 알람 (앱이 완전히 꺼져 있어도 AlarmManager + MediaPlayer로 동작)
+async function syncNativeAlarms() {
+  if (typeof window === 'undefined' || !window.Capacitor) return false;
+  const da = getDiaryAlarmPlugin();
+  const hasLocalNoti = window.Capacitor.isPluginAvailable && window.Capacitor.isPluginAvailable('LocalNotifications');
+  if (!da && !hasLocalNoti) return false;
+
+  if (_syncAlarmRunning) {
+    _syncAlarmQueued = true;
+    return true;
+  }
+  _syncAlarmRunning = true;
+
+  try {
+    if (hasLocalNoti) {
+      const { LocalNotifications } = window.Capacitor.Plugins;
+      const perm = await LocalNotifications.checkPermissions();
+      if (perm.display !== 'granted') {
+        const req = await LocalNotifications.requestPermissions();
+        if (req.display !== 'granted' && !da) return false;
+      }
+      if (da) {
+        // 기존 LocalNotifications 예약이 남아있으면 취소하여 이중 알람 방지
+        const pending = await LocalNotifications.getPending().catch(() => null);
+        if (pending && pending.notifications && pending.notifications.length > 0) {
+          await LocalNotifications.cancel({ notifications: pending.notifications }).catch(() => {});
+        }
+      }
     }
 
-    await ensureAlarmChannel(LocalNotifications);
+    if (da) {
+      await syncCustomAudioToNativeIfNeeded();
+      const alarms = collectUpcomingAlarms(7);
+      const soundType = (S.cfg && S.cfg.alarmSound) || 'chime';
+      const volume = (S.cfg && S.cfg.alarmVol !== undefined) ? S.cfg.alarmVol : 80;
+      const enabled = !(S.cfg && S.cfg.bgKeepAlive === false);
+      await da.syncAlarms({ alarms, soundType, volume, enabled });
+      return true;
+    }
 
+    // DiaryAlarm이 없는 환경 폴백
+    const { LocalNotifications } = window.Capacitor.Plugins;
+    await ensureAlarmChannel(LocalNotifications);
     const pending = await LocalNotifications.getPending();
     if (pending.notifications && pending.notifications.length > 0) {
       await LocalNotifications.cancel({ notifications: pending.notifications });
     }
-
-    const now = Date.now(), maxFuture = now + 48 * 3600 * 1000, fired = getFiredAlarms();
-    const toSchedule = [];
-
-    const makeId = (str) => {
-      let h = 0;
-      for (let i = 0; i < str.length; i++) h = (Math.imul(31, h) + str.charCodeAt(i)) | 0;
-      return Math.abs(h % 2147483647);
-    };
-
-    // 1) 일반 일정
-    (S.items || []).forEach(item => {
-      if (!item.time || item.alarm === null || item.done) return;
-      const itemDateTime = new Date(`${item.date}T${item.time}:00`).getTime();
-      if (isNaN(itemDateTime)) return;
-      const triggerTime = itemDateTime - (item.alarm * 60 * 1000);
-      const key = `${item.id}_${triggerTime}`;
-
-      if (triggerTime > now && triggerTime < maxFuture && !fired[key]) {
-        const offsetStr = item.alarm === 0 ? '정시' : item.alarm + '분 전';
-        toSchedule.push({
-          id: makeId(key),
-          title: `[다이어리 알람] ${item.title}`,
-          body: `${item.date} ${fmtTime(item.time)} 일정 (${offsetStr})${item.detail ? ' · ' + item.detail : ''}`,
-          schedule: { at: new Date(triggerTime), allowWhileIdle: true },
-          channelId: ALARM_CHANNEL_ID,
-          sound: 'alarm_bell.wav',
-          foreground: true,
-          extra: { key }
-        });
-      }
-    });
-
-    // 2) 반복 일정
-    [ymd(new Date()), ymd(new Date(now + 864e5))].forEach(td => {
-      (S.reps || []).forEach(r => {
-        if (!r.time || r.alarm === null || r.alarm === undefined) return;
-        if (!repOn(r, td)) return;
-        if (S.rdone && S.rdone[td + '|' + r.id]) return;
-        if (S.skip && S.skip[td + '|' + r.id]) return;
-
-        const repDateTime = new Date(`${td}T${r.time}:00`).getTime();
-        if (isNaN(repDateTime)) return;
-        const triggerTime = repDateTime - (r.alarm * 60 * 1000);
-        const key = `rep_${r.id}_${td}_${triggerTime}`;
-
-        if (triggerTime > now && triggerTime < maxFuture && !fired[key]) {
-          const offsetStr = r.alarm === 0 ? '정시' : r.alarm + '분 전';
-          toSchedule.push({
-            id: makeId(key),
-            title: `[다이어리 반복 알람] ${r.title}`,
-            body: `${td} ${fmtTime(r.time)} 반복 일정 (${offsetStr})${r.detail ? ' · ' + r.detail : ''}`,
-            schedule: { at: new Date(triggerTime), allowWhileIdle: true },
-            channelId: ALARM_CHANNEL_ID,
-            sound: 'alarm_bell.wav',
-            foreground: true,
-            extra: { key }
-          });
-        }
-      });
-    });
-
-    // 3) 하루 일정 조절 알림 (데일리 루틴 알림)
-    const dr = S.cfg && S.cfg.dailyRoutine;
-    if (dr && dr.enabled && dr.time) {
-      [ymd(new Date()), ymd(new Date(now + 864e5))].forEach(td => {
-        const drDateTime = new Date(`${td}T${dr.time}:00`).getTime();
-        const key = `daily_routine_${td}_${dr.time}`;
-        if (drDateTime > now && drDateTime < maxFuture && !fired[key]) {
-          toSchedule.push({
-            id: makeId(key),
-            title: `[${dr.title || '하루 일정 조절 알림'}] 📋`,
-            body: dr.msg || '오늘의 일정을 확인하고 하루 계획을 조절해 보세요! 📝',
-            schedule: { at: new Date(drDateTime), allowWhileIdle: true },
-            channelId: ALARM_CHANNEL_ID,
-            sound: 'alarm_bell.wav',
-            foreground: true,
-            extra: { key, isDailyRoutine: true }
-          });
-        }
-      });
-    }
-
+    const toSchedule = collectUpcomingAlarms(2).map(a => ({
+      id: a.id,
+      title: a.title,
+      body: a.body,
+      schedule: { at: new Date(a.triggerAt), allowWhileIdle: true },
+      channelId: ALARM_CHANNEL_ID,
+      sound: 'alarm_bell.wav',
+      foreground: true,
+      extra: { key: a.key, isDailyRoutine: a.isDailyRoutine }
+    }));
     if (toSchedule.length > 0) {
       await LocalNotifications.schedule({ notifications: toSchedule });
     }
@@ -327,6 +438,12 @@ async function syncNativeAlarms() {
   } catch (err) {
     console.warn('Native alarm sync error:', err);
     return false;
+  } finally {
+    _syncAlarmRunning = false;
+    if (_syncAlarmQueued) {
+      _syncAlarmQueued = false;
+      syncNativeAlarms();
+    }
   }
 }
 
@@ -343,78 +460,23 @@ async function syncScheduledNotifications(){
   try {
     const existing = await window.SW_REG.getNotifications({ includeTriggered: false });
     const existingTags = new Set(existing.map(n => n.tag));
-    const now = Date.now(), maxFuture = now + 48 * 3600 * 1000, fired = getFiredAlarms();
+    const list = collectUpcomingAlarms(2);
 
-    (S.items||[]).forEach(item => {
-      if(!item.time || item.alarm === null || item.done) return;
-      const itemDateTime = new Date(`${item.date}T${item.time}:00`).getTime();
-      if(isNaN(itemDateTime)) return;
-      const triggerTime = itemDateTime - (item.alarm * 60 * 1000);
-      const key = `trig_${item.id}_${triggerTime}`;
-
-      if(triggerTime > now && triggerTime < maxFuture && !fired[`${item.id}_${triggerTime}`] && !existingTags.has(key)){
-        const offsetStr = item.alarm === 0 ? '정시' : item.alarm + '분 전';
-        window.SW_REG.showNotification(`[다이어리 알람] ${item.title}`, {
-          body: `${item.date} ${fmtTime(item.time)} 일정 (${offsetStr})${item.detail ? ' · ' + item.detail : ''}`,
+    list.forEach(a => {
+      const tag = `trig_${a.key}`;
+      if (!existingTags.has(tag)) {
+        window.SW_REG.showNotification(a.title, {
+          body: a.body,
           icon: 'icon-192.png',
           badge: 'favicon.png',
-          tag: key,
-          showTrigger: new TimestampTrigger(triggerTime),
+          tag,
+          showTrigger: new TimestampTrigger(a.triggerAt),
           vibrate: [500, 200, 500, 200, 500],
           requireInteraction: true,
-          data: { url: './index.html' }
+          data: a.isDailyRoutine ? { url: './index.html', tab: '일정' } : { url: './index.html' }
         }).catch(()=>{});
       }
     });
-
-    [ymd(new Date()), ymd(new Date(now + 864e5))].forEach(td => {
-      (S.reps || []).forEach(r => {
-        if(!r.time || r.alarm === null || r.alarm === undefined) return;
-        if(!repOn(r, td)) return;
-        if(S.rdone && S.rdone[td + '|' + r.id]) return;
-        if(S.skip && S.skip[td + '|' + r.id]) return;
-
-        const repDateTime = new Date(`${td}T${r.time}:00`).getTime();
-        if(isNaN(repDateTime)) return;
-        const triggerTime = repDateTime - (r.alarm * 60 * 1000);
-        const key = `trig_rep_${r.id}_${td}_${triggerTime}`;
-
-        if(triggerTime > now && triggerTime < maxFuture && !fired[`rep_${r.id}_${td}_${triggerTime}`] && !existingTags.has(key)){
-          const offsetStr = r.alarm === 0 ? '정시' : r.alarm + '분 전';
-          window.SW_REG.showNotification(`[다이어리 반복 알람] ${r.title}`, {
-            body: `${td} ${fmtTime(r.time)} 반복 일정 (${offsetStr})${r.detail ? ' · ' + r.detail : ''}`,
-            icon: 'icon-192.png',
-            badge: 'favicon.png',
-            tag: key,
-            showTrigger: new TimestampTrigger(triggerTime),
-            vibrate: [500, 200, 500, 200, 500],
-            requireInteraction: true,
-            data: { url: './index.html' }
-          }).catch(()=>{});
-        }
-      });
-    });
-
-    // 3) 하루 일정 조절 알림 (웹 PWA 지원)
-    const dr = S.cfg && S.cfg.dailyRoutine;
-    if (dr && dr.enabled && dr.time) {
-      [ymd(new Date()), ymd(new Date(now + 864e5))].forEach(td => {
-        const drDateTime = new Date(`${td}T${dr.time}:00`).getTime();
-        const key = `trig_dr_${td}_${dr.time}`;
-        if (drDateTime > now && drDateTime < maxFuture && !fired[`daily_routine_${td}_${dr.time}`] && !existingTags.has(key)) {
-          window.SW_REG.showNotification(`[${dr.title || '하루 일정 조절 알림'}] 📋`, {
-            body: dr.msg || '오늘의 일정을 확인하고 하루 계획을 조절해 보세요! 📝',
-            icon: 'icon-192.png',
-            badge: 'favicon.png',
-            tag: key,
-            showTrigger: new TimestampTrigger(drDateTime),
-            vibrate: [500, 200, 500, 200, 500],
-            requireInteraction: true,
-            data: { url: './index.html', tab: '일정' }
-          }).catch(()=>{});
-        }
-      });
-    }
   } catch(e) {
     console.warn('알람 스케줄링 예외:', e);
   }

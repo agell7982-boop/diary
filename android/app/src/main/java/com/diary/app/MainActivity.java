@@ -10,6 +10,7 @@ import com.getcapacitor.BridgeActivity;
 public class MainActivity extends BridgeActivity {
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(DiaryAlarmPlugin.class);
         super.onCreate(savedInstanceState);
 
         try {
@@ -31,5 +32,43 @@ public class MainActivity extends BridgeActivity {
         } catch (Exception e) {
             e.printStackTrace();
         }
+
+        handleAlarmLaunchIntent(getIntent());
+    }
+
+    @Override
+    public void onResume() {
+        DiaryAlarmPlugin.setAppForeground(true);
+        super.onResume();
+    }
+
+    @Override
+    public void onPause() {
+        DiaryAlarmPlugin.setAppForeground(false);
+        super.onPause();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleAlarmLaunchIntent(intent);
+    }
+
+    private void handleAlarmLaunchIntent(Intent intent) {
+        if (intent == null || !intent.getBooleanExtra("fromAlarmNotification", false)) return;
+        intent.removeExtra("fromAlarmNotification");
+
+        try {
+            Intent stopIntent = new Intent(this, AlarmRingService.class);
+            stopIntent.setAction(AlarmRingService.ACTION_STOP);
+            startService(stopIntent);
+        } catch (Exception ignored) {}
+
+        String key = intent.getStringExtra("alarmKey");
+        String title = intent.getStringExtra("alarmTitle");
+        String body = intent.getStringExtra("alarmBody");
+        boolean isDailyRoutine = intent.getBooleanExtra("isDailyRoutine", false);
+        DiaryAlarmPlugin.notifyNotificationTapped(key, title, body, isDailyRoutine);
     }
 }
