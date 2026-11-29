@@ -1,7 +1,7 @@
 {
-  "version": "2.7.0",
+  "version": "2.7.1",
   "buildDate": "2026-11-29",
-  "releaseNotes": "1) 화면 꺼짐·백그라운드 상태에서도 사용자가 선택한 음악(MP3)으로 정시 알람 재생 지원(네이티브 AlarmManager + MediaPlayer 엔진 탑재) 2) 달력 음력/양력 마지막 날 날짜 표기 추가 3) 달력 메뉴 내 일기·일정 통합 검색 기능(키워드 하이라이트 & 잠금 해제 지원) 추가",
+  "releaseNotes": "1) 앱 내 APK 자동 다운로드 및 다운로드 완료 즉시 설치 확인 창 자동 실행(파일 찾기 불필요) 2) 화면 꺼짐·백그라운드 내 음악(MP3) 정시 알람 엔진 3) 달력 마지막 날 음력 표기 및 달력 통합 검색 기능",
   "apkUrl": "https://github.com/agell7982-boop/diary/raw/main/diary-debug.apk",
   "apkShortUrl": "https://is.gd/mydiaryapk"
 }

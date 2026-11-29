@@ -12,6 +12,7 @@ import android.os.PowerManager;
 import android.provider.Settings;
 import android.util.Base64;
 import androidx.core.app.NotificationManagerCompat;
+import androidx.core.content.FileProvider;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -23,8 +24,12 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -38,6 +43,8 @@ public class DiaryAlarmPlugin extends Plugin {
 
     private static volatile boolean appForeground = false;
     private static volatile DiaryAlarmPlugin activeInstance = null;
+    private static volatile String pendingInstallApkPath = null;
+    private static volatile boolean downloadInProgress = false;
 
     public static void setAppForeground(boolean fg) {
         appForeground = fg;
@@ -449,6 +456,151 @@ public class DiaryAlarmPlugin extends Plugin {
                     am.set(AlarmManager.RTC_WAKEUP, triggerAt, pi);
                 }
             }
+        }
+    }
+
+    private static void emitApkProgress(String status, int percent, long loaded, long total, String message) {
+        DiaryAlarmPlugin inst = activeInstance;
+        if (inst == null) return;
+        JSObject data = new JSObject();
+        data.put("status", status);
+        data.put("percent", percent);
+        data.put("loaded", loaded);
+        data.put("total", total);
+        data.put("message", message != null ? message : "");
+        inst.notifyListeners("apkDownloadProgress", data);
+    }
+
+    @PluginMethod
+    public void downloadAndInstallApk(PluginCall call) {
+        if (downloadInProgress) {
+            call.reject("Already downloading");
+            return;
+        }
+        final String rawUrl = call.getString("url", "https://github.com/agell7982-boop/diary/raw/main/diary-debug.apk");
+        final Context ctx = getContext().getApplicationContext();
+        downloadInProgress = true;
+        call.resolve(new JSObject().put("started", true));
+
+        new Thread(() -> {
+            HttpURLConnection conn = null;
+            try {
+                emitApkProgress("downloading", 0, 0, 0, "다운로드 준비 중...");
+                String currentUrl = rawUrl;
+                int redirects = 0;
+                while (redirects < 10) {
+                    URL u = new URL(currentUrl);
+                    conn = (HttpURLConnection) u.openConnection();
+                    conn.setInstanceFollowRedirects(false);
+                    conn.setConnectTimeout(15000);
+                    conn.setReadTimeout(30000);
+                    conn.setRequestProperty("User-Agent", "DiaryApp-Updater/1.0");
+                    int code = conn.getResponseCode();
+                    if (code == HttpURLConnection.HTTP_MOVED_PERM ||
+                        code == HttpURLConnection.HTTP_MOVED_TEMP ||
+                        code == HttpURLConnection.HTTP_SEE_OTHER ||
+                        code == 307 || code == 308) {
+                        String loc = conn.getHeaderField("Location");
+                        conn.disconnect();
+                        if (loc == null || loc.isEmpty()) throw new Exception("Empty redirect location");
+                        currentUrl = new URL(u, loc).toString();
+                        redirects++;
+                    } else {
+                        break;
+                    }
+                }
+
+                if (conn == null || conn.getResponseCode() < 200 || conn.getResponseCode() >= 300) {
+                    int code = conn != null ? conn.getResponseCode() : -1;
+                    throw new Exception("HTTP 오류 (" + code + ")");
+                }
+
+                long total = conn.getContentLengthLong();
+                File updateDir = new File(ctx.getCacheDir(), "updates");
+                if (!updateDir.exists()) updateDir.mkdirs();
+                File tmpFile = new File(updateDir, "diary-update.apk.tmp");
+                File apkFile = new File(updateDir, "diary-update.apk");
+                if (tmpFile.exists()) tmpFile.delete();
+                if (apkFile.exists()) apkFile.delete();
+
+                long loaded = 0;
+                int lastPct = -1;
+                long lastEmitMs = 0;
+                try (InputStream in = new BufferedInputStream(conn.getInputStream());
+                     FileOutputStream out = new FileOutputStream(tmpFile)) {
+                    byte[] buf = new byte[8192];
+                    int len;
+                    while ((len = in.read(buf)) != -1) {
+                        out.write(buf, 0, len);
+                        loaded += len;
+                        int pct = total > 0 ? (int) Math.min(100, (loaded * 100L) / total) : -1;
+                        long nowMs = System.currentTimeMillis();
+                        if (pct != lastPct && (nowMs - lastEmitMs > 180 || pct == 100)) {
+                            lastPct = pct;
+                            lastEmitMs = nowMs;
+                            emitApkProgress("downloading", Math.max(0, pct), loaded, total, "");
+                        }
+                    }
+                    out.flush();
+                }
+
+                if (!tmpFile.renameTo(apkFile) || apkFile.length() < 500000L) {
+                    throw new Exception("다운로드된 APK 파일이 올바르지 않습니다.");
+                }
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !ctx.getPackageManager().canRequestPackageInstalls()) {
+                    pendingInstallApkPath = apkFile.getAbsolutePath();
+                    emitApkProgress("need_permission", 100, loaded, total > 0 ? total : loaded, "앱 설치 권한 허용이 필요합니다.");
+                } else {
+                    emitApkProgress("installing", 100, loaded, total > 0 ? total : loaded, "설치 화면을 여는 중...");
+                    launchApkInstaller(ctx, apkFile);
+                }
+            } catch (Exception e) {
+                emitApkProgress("error", 0, 0, 0, e.getMessage() != null ? e.getMessage() : "다운로드 실패");
+            } finally {
+                if (conn != null) conn.disconnect();
+                downloadInProgress = false;
+            }
+        }).start();
+    }
+
+    @PluginMethod
+    public void openInstallPermissionSettings(PluginCall call) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                Intent intent = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES);
+                intent.setData(Uri.parse("package:" + getContext().getPackageName()));
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                getContext().startActivity(intent);
+            }
+            call.resolve(new JSObject().put("ok", true));
+        } catch (Exception e) {
+            call.resolve(new JSObject().put("ok", false));
+        }
+    }
+
+    public static void resumePendingInstall(Context ctx) {
+        if (pendingInstallApkPath == null) return;
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || ctx.getPackageManager().canRequestPackageInstalls()) {
+            String path = pendingInstallApkPath;
+            pendingInstallApkPath = null;
+            File f = new File(path);
+            if (f.exists() && f.length() >= 500000L) {
+                emitApkProgress("installing", 100, f.length(), f.length(), "설치 화면을 여는 중...");
+                launchApkInstaller(ctx, f);
+            }
+        }
+    }
+
+    private static void launchApkInstaller(Context ctx, File apkFile) {
+        try {
+            Uri uri = FileProvider.getUriForFile(ctx, ctx.getPackageName() + ".fileprovider", apkFile);
+            Intent install = new Intent(Intent.ACTION_VIEW);
+            install.setDataAndType(uri, "application/vnd.android.package-archive");
+            install.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            ctx.startActivity(install);
+        } catch (Exception e) {
+            emitApkProgress("error", 0, 0, 0, "설치 창 실행 실패: " + e.getMessage());
         }
     }
 }

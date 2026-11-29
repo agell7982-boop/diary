@@ -25,7 +25,7 @@ function refreshNativeAlarmStatus(){
 }
 let SET_SEC_OPEN={account:false,theme:false,alarm:false,daily:false,font:false,lock:false};
 const SOUND_NAMES={chime:'맑은 차임 (기본)',beep:'디지털 시계 비프',bell:'부드러운 종소리',marimba:'경쾌한 마림바',custom:'내 음원 파일'};
-const APP_CURRENT_VERSION = '2.7.0';
+const APP_CURRENT_VERSION = '2.7.1';
 let UPDATE_STATUS = {
   checked: false,
   hasUpdate: false,
@@ -102,11 +102,11 @@ function showUpdateModal(ver, notes, isCurrent=false){
         버전: <b>v${esc(ver)}</b> ${isCurrent ? '(최신 상태)' : `(현재 설치: v${APP_CURRENT_VERSION})`}
       </p>
       <div style="background:var(--bg);border:1px solid var(--bd);border-radius:14px;padding:12px 14px;font-size:13px;line-height:1.55;text-align:left;margin-bottom:16px;white-space:pre-wrap;color:var(--tx)">
-        ${esc(notes || '새로운 기능과 안정화 패치가 준비되어 있습니다.')}${isNativeApp() ? '\n\n💡 [APK 다운로드]를 누르면 스마트폰 기본 인터넷 브라우저(크롬 또는 삼성 인터넷)로 안전하게 다운로드가 진행됩니다. 다운로드가 완료되면 상단 알림창을 눌러 설치해 주세요.' : ''}
+        ${esc(notes || '새로운 기능과 안정화 패치가 준비되어 있습니다.')}${isNativeApp() ? '\n\n💡 [지금 자동 업데이트]를 누르면 앱 안에서 바로 다운로드한 뒤 파일을 찾을 필요 없이 설치 확인 창이 자동으로 열립니다.' : ''}
       </div>
       <div class="rw" style="gap:8px">
         <button id="btn-upd-apply" class="ch pr update-btn-highlight" style="flex:1" data-a="applyupdate">
-          ${isCurrent ? (isNativeApp() ? '최신 APK 다시 받기 📥' : '최신 버전 새로고침 🔄') : (isNativeApp() ? '지금 APK 다운로드 📥' : '지금 즉시 업데이트 🚀')}
+          ${isCurrent ? (isNativeApp() ? '최신 버전 다시 설치 📥' : '최신 버전 새로고침 🔄') : (isNativeApp() ? '지금 자동 업데이트 📥' : '지금 즉시 업데이트 🚀')}
         </button>
         <button id="btn-upd-close" class="ch" data-a="closeupdmodal">닫기</button>
       </div>
@@ -289,7 +289,7 @@ ${UPDATE_STATUS.hasUpdate ? `
       </div>
       <p class="mu" style="font-size:12px;margin:3px 0 0;line-height:1.4">${esc(UPDATE_STATUS.notes||'새로운 기능 및 안정화 패치가 준비되었어요.')}</p>
     </div>
-    <button class="ch pr update-btn-highlight" data-a="applyupdate" style="flex:none;white-space:nowrap">${isNativeApp() ? '지금 APK 다운로드' : '지금 자동 업데이트'}</button>
+    <button class="ch pr update-btn-highlight" data-a="applyupdate" style="flex:none;white-space:nowrap">${isNativeApp() ? '지금 자동 업데이트' : '지금 자동 업데이트'}</button>
   </div>
 ` : ''}
 
@@ -867,11 +867,119 @@ A.chkupdate=()=>{
   checkForUpdates(true);
 };
 
+let _apkProgListenerAttached = false;
+
+function showApkProgressModal(){
+  const exist=document.getElementById('update-modal');
+  if(exist)exist.remove();
+
+  const div=document.createElement('div');
+  div.id='update-modal';
+  div.className='ov';
+  div.style.zIndex='99999';
+  div.innerHTML=`
+    <div class="sh" style="text-align:center;padding:24px 20px" role="dialog" aria-modal="true">
+      <div id="apk-prog-icon" style="font-size:42px;margin:0 auto 10px;line-height:1">📥</div>
+      <b id="apk-prog-title" style="font-size:17px;display:block;margin-bottom:6px;color:var(--tx)">최신 버전 다운로드 중...</b>
+      <p id="apk-prog-text" class="mu" style="font-size:13px;margin:4px 0 14px;line-height:1.5">다운로드가 끝나면 자동으로 설치 확인 창이 열립니다.</p>
+      <div style="width:100%;height:10px;background:var(--ln);border-radius:999px;overflow:hidden;margin-bottom:8px">
+        <div id="apk-prog-bar" style="width:0%;height:100%;background:var(--ac);transition:width 0.18s ease"></div>
+      </div>
+      <div id="apk-prog-size" class="mu" style="font-size:12px;margin-bottom:14px">준비 중...</div>
+      <div id="apk-prog-actions" class="rw" style="gap:8px;justify-content:center">
+        <button id="apk-prog-close" class="ch" type="button">닫기</button>
+      </div>
+    </div>
+  `;
+  const closeBtn = div.querySelector('#apk-prog-close');
+  if(closeBtn) closeBtn.onclick = () => div.remove();
+  document.body.appendChild(div);
+}
+
+function handleApkProgressEvent(ev){
+  if(!ev) return;
+  let modal = document.getElementById('update-modal');
+  if(!modal && (ev.status === 'need_permission' || ev.status === 'installing')){
+    showApkProgressModal();
+    modal = document.getElementById('update-modal');
+  }
+  if(!modal) return;
+  const iconEl = modal.querySelector('#apk-prog-icon');
+  const titleEl = modal.querySelector('#apk-prog-title');
+  const textEl = modal.querySelector('#apk-prog-text');
+  const barEl = modal.querySelector('#apk-prog-bar');
+  const sizeEl = modal.querySelector('#apk-prog-size');
+  const actEl = modal.querySelector('#apk-prog-actions');
+
+  if(ev.status === 'downloading'){
+    const pct = Math.max(0, Math.min(100, ev.percent || 0));
+    if(barEl) barEl.style.width = pct + '%';
+    const loadedMb = ((ev.loaded || 0) / (1024 * 1024)).toFixed(1);
+    const totalMb = ev.total > 0 ? ((ev.total) / (1024 * 1024)).toFixed(1) : '?';
+    if(sizeEl) sizeEl.textContent = `${pct}% (${loadedMb} MB / ${totalMb} MB)`;
+  } else if(ev.status === 'need_permission'){
+    if(iconEl) iconEl.textContent = '🔒';
+    if(titleEl) titleEl.textContent = '앱 설치 권한 허용이 필요해요 (최초 1회)';
+    if(textEl) textEl.textContent = '파일을 찾지 않고 바로 설치하려면, 아래 버튼을 눌러 [이 출처에서 앱 설치 허용] 스위치를 켜주세요. 돌아오면 설치 창이 바로 뜹니다!';
+    if(barEl) barEl.style.width = '100%';
+    if(sizeEl) sizeEl.textContent = '다운로드 완료 (100%)';
+    if(actEl){
+      actEl.innerHTML = `<button id="apk-perm-btn" class="ch pr" style="flex:1" type="button">설치 권한 허용하러 가기 🔓</button><button id="apk-prog-close2" class="ch" type="button">닫기</button>`;
+      const pBtn = actEl.querySelector('#apk-perm-btn');
+      if(pBtn) pBtn.onclick = () => {
+        const da = typeof getDiaryAlarmPlugin === 'function' ? getDiaryAlarmPlugin() : null;
+        if(da && da.openInstallPermissionSettings) da.openInstallPermissionSettings();
+      };
+      const cBtn = actEl.querySelector('#apk-prog-close2');
+      if(cBtn) cBtn.onclick = () => modal.remove();
+    }
+  } else if(ev.status === 'installing'){
+    if(iconEl) iconEl.textContent = '📲';
+    if(titleEl) titleEl.textContent = '설치 확인 창을 여는 중입니다!';
+    if(textEl) textEl.textContent = '화면에 뜨는 안내에서 [업데이트] 또는 [설치]를 눌러주세요.';
+    if(barEl) barEl.style.width = '100%';
+    if(sizeEl) sizeEl.textContent = '준비 완료';
+    setTimeout(()=>{ const m=document.getElementById('update-modal'); if(m)m.remove(); }, 2500);
+  } else if(ev.status === 'error'){
+    if(iconEl) iconEl.textContent = '⚠️';
+    if(titleEl) titleEl.textContent = '자동 다운로드 중 문제가 발생했어요';
+    if(textEl) textEl.textContent = ev.message || '인터넷 연결을 확인하거나 브라우저로 직접 다운로드해 주세요.';
+    if(sizeEl) sizeEl.textContent = '';
+    if(actEl){
+      actEl.innerHTML = `<button id="apk-fallback-btn" class="ch pr" style="flex:1" type="button">브라우저로 다운로드 📥</button><button id="apk-prog-close3" class="ch" type="button">닫기</button>`;
+      const fBtn = actEl.querySelector('#apk-fallback-btn');
+      if(fBtn) fBtn.onclick = async () => {
+        modal.remove();
+        await openExternalUrl(UPDATE_STATUS.apkShortUrl || SHORT_APK_URL);
+      };
+      const cBtn = actEl.querySelector('#apk-prog-close3');
+      if(cBtn) cBtn.onclick = () => modal.remove();
+    }
+  }
+}
+
 A.applyupdate=async()=>{
   const modal=document.getElementById('update-modal');
   if(modal)modal.remove();
 
   if(isNativeApp()){
+    const da = typeof getDiaryAlarmPlugin === 'function' ? getDiaryAlarmPlugin() : null;
+    if(da && typeof da.downloadAndInstallApk === 'function'){
+      if(!_apkProgListenerAttached && typeof da.addListener === 'function'){
+        _apkProgListenerAttached = true;
+        da.addListener('apkDownloadProgress', handleApkProgressEvent);
+      }
+      showApkProgressModal();
+      const dlUrl = UPDATE_STATUS.apkUrl || GITHUB_APK_URL;
+      da.downloadAndInstallApk({ url: dlUrl }).catch(async () => {
+        const m = document.getElementById('update-modal');
+        if(m) m.remove();
+        toast('기본 브라우저에서 최신 APK 다운로드를 시작합니다 📥');
+        await openExternalUrl(UPDATE_STATUS.apkShortUrl || SHORT_APK_URL);
+      });
+      return;
+    }
+
     toast('기본 브라우저에서 최신 APK 다운로드를 시작합니다 📥');
     const dlUrl=UPDATE_STATUS.apkShortUrl||SHORT_APK_URL;
     await openExternalUrl(dlUrl);

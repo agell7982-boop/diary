@@ -40,6 +40,7 @@ public class MainActivity extends BridgeActivity {
     public void onResume() {
         DiaryAlarmPlugin.setAppForeground(true);
         super.onResume();
+        DiaryAlarmPlugin.resumePendingInstall(this);
     }
 
     @Override
