@@ -54,8 +54,13 @@ textarea.in{padding:10px 12px;line-height:1.7;resize:vertical}
 .gl{border:1px solid var(--bd);border-radius:16px;padding:12px 16px;margin:16px 0 0;background:var(--sf)}
 .gr{display:flex;align-items:center;gap:8px;min-height:36px}.gr span{flex:1}.gr button{min-height:36px;color:var(--mu);font-size:13px;padding:0 8px}
 .mg{display:grid;grid-template-columns:repeat(7,1fr);text-align:center}
-.mc{display:flex;flex-direction:column;align-items:center;gap:1px;padding:4px 0;border-radius:14px;min-height:70px;min-width:0}
-.mc b{font-weight:400;font-size:16px}.mc .mo{font-size:14px;height:18px;line-height:18px}
+.cal-ls{display:flex;flex-direction:column}
+.cal-wd{margin-top:12px;margin-bottom:4px;flex:none}
+.cal-wd span{padding:4px 0;font-size:12px}
+.cal-grid{flex:1;display:grid;grid-template-columns:repeat(7,1fr);grid-auto-rows:minmax(72px,1fr);text-align:center;gap:2px 0;padding-bottom:10px}
+.mc{display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px 4px;border-radius:14px;min-height:72px;min-width:0}
+.cal-grid .mc{min-height:0;height:100%;justify-content:flex-start;padding:7px 2px 5px;gap:3px}
+.mc b{font-weight:400;font-size:16.5px}.mc .mo{font-size:15px;height:20px;line-height:20px;margin-top:auto}
 .mc.mt b{color:var(--ac);font-weight:500}.mc.mh b{color:var(--rd)}.mc.mb b{color:var(--bl)}
 .mc.ms{background:color-mix(in srgb,var(--ac) 15%,var(--sf));border:1.5px solid var(--ac);box-shadow:0 2px 8px color-mix(in srgb,var(--ac) 20%,transparent)}
 .mc.ms b{font-weight:700;color:var(--tx)}
@@ -65,12 +70,6 @@ textarea.in{padding:10px 12px;line-height:1.7;resize:vertical}
 .sub-lbl.hl{color:var(--rd);font-weight:500}
 .sub-lbl.lu{color:var(--mu);opacity:.85}
 .mp{margin-top:14px;border-top:1px solid var(--ln);padding-top:12px}
-.cal-detail-card{background:var(--sf);border:1px solid var(--bd);border-radius:18px;padding:14px 16px;margin:12px 0 20px;box-shadow:0 2px 10px rgba(0,0,0,0.03)}
-.cal-detail-card .mp{margin-top:0;border-top:0;padding-top:0}
-.cal-diary-mini{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;text-align:left;background:var(--bg);border:1px solid var(--bd);border-radius:14px;padding:10px 13px;margin:10px 0;min-height:48px;transition:border-color .15s}
-.cal-diary-mini:hover{border-color:var(--ac)}
-.cal-diary-mini-title{font-size:13.5px;font-weight:600;color:var(--tx);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.cal-diary-mini-body{font-size:12px;color:var(--mu);margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cal-month-stat{font-size:12px;color:var(--mu);border:1px solid var(--bd);border-radius:14px;padding:0 9px;min-height:28px;display:inline-flex;align-items:center;gap:4px;background:var(--sf)}
 .mr{display:flex;gap:6px;margin:10px 0 6px;align-items:center}.mm{font-size:22px;min-width:44px;height:44px;border-radius:14px;opacity:.45;border:1.5px solid transparent;transition:all .15s ease}.mm.on{opacity:1;background:color-mix(in srgb,var(--ac) 14%,var(--sf));border-color:var(--ac);transform:scale(1.06)}
 textarea{font:inherit}

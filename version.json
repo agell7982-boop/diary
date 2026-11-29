@@ -1,7 +1,7 @@
 {
-  "version": "2.7.2",
+  "version": "2.7.3",
   "buildDate": "2026-11-29",
-  "releaseNotes": "1) 기분 이모티콘 클릭 시 즉시 취소되던 중복 클릭 버그 수정 및 달력 기분 시인성 강화 2) 달력 아래 여백에 선택한 날 요약 패널(기분·일기 미리보기·일정) 상시 표시 분할 뷰 적용 3) 앱 내 APK 자동 다운로드·설치 지원",
+  "releaseNotes": "1) 달력 하단 상시 카드 제거 후 날짜 선택 시 하단 시트 모달 복원(일정·기분·일기 바로가기) 2) 달력 그리드가 스마트폰 세로 화면에 꽉 차도록 자동 확장(5주/6주 균등 분할) 3) 기분 이모티콘 선택 및 달력 표시 정상화",
   "apkUrl": "https://github.com/agell7982-boop/diary/raw/main/diary-debug.apk",
   "apkShortUrl": "https://is.gd/mydiaryapk"
 }
