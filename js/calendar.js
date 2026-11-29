@@ -42,6 +42,29 @@ function monthHTML(){
   return h + '</div>';
 }
 
+function diaryMiniCardHTML(k){
+  const hasD = typeof hasDiary === 'function' ? hasDiary(k) : false;
+  const isLocked = !!(S.cfg && S.cfg.lock && (typeof U === 'undefined' || !U));
+  if (!hasD) {
+    return `<button type="button" class="cal-diary-mini" data-a="gorec"><div style="flex:1;min-width:0"><div class="cal-diary-mini-title" style="font-weight:500;color:var(--mu)">✍️ 아직 이 날의 일기가 없어요</div></div><span class="srch-badge">일기 쓰기</span></button>`;
+  }
+  if (isLocked) {
+    return `<button type="button" class="cal-diary-mini" data-a="gorec"><div style="flex:1;min-width:0"><div class="cal-diary-mini-title">🔒 작성된 일기가 있어요</div><div class="cal-diary-mini-body">터치 후 비밀번호를 입력해 확인하세요</div></div><span class="srch-badge">열어보기</span></button>`;
+  }
+  const dy = (S.diary && S.diary[k]) || {};
+  const title = (dy.title && dy.title.trim()) ? dy.title : '(제목 없음)';
+  const body = (dy.text && dy.text.trim()) ? dy.text.replace(/\s+/g, ' ').trim() : '';
+  const photoCnt = (dy.photos && dy.photos.length) ? dy.photos.length : 0;
+  return `<button type="button" class="cal-diary-mini" data-a="gorec"><div style="flex:1;min-width:0"><div class="cal-diary-mini-title">📝 ${esc(title)}${dy.weather ? ' · ' + esc(dy.weather) : ''}${photoCnt ? ' · 📷' + photoCnt : ''}</div>${body ? `<div class="cal-diary-mini-body">${esc(body)}</div>` : ''}</div><span class="srch-badge">일기 보기</span></button>`;
+}
+
+function monthDiaryStatHTML(){
+  const prefix = cm.y + '-' + pad(cm.m + 1) + '-';
+  const cnt = Object.keys(S.diary || {}).filter(k => k.startsWith(prefix) && (typeof hasDiary === 'function' ? hasDiary(k) : false)).length;
+  if (!cnt) return '';
+  return `<button type="button" class="cal-month-stat" data-a="calsrch" title="이번 달 작성한 일기">📝 ${cnt}일</button>`;
+}
+
 function dayPanelHTML(){
   const d = dkey(sel), hn = holiday(sel);
   const showL = S.cfg.showLunar !== false;
@@ -52,12 +75,12 @@ function dayPanelHTML(){
   if (ev) subText += ' · ' + ev.name;
   else if (hn) subText += ' · ' + hn;
 
-  return `<div class="mp"><div class="hd"><div><p class="mu${isRed(sel)?' hl':isSat(sel)?' bl':''}" style="margin:0">${subText}</p><b style="font-size:18px;font-weight:500">${d.getMonth()+1}월 ${d.getDate()}일</b></div><span class="mu">${wxS(sel)}</span></div><div class="mr">${MOODS.map(e => `<button class="mm${S.moods[sel]===e?' on':''}" data-a="mood" data-m="${e}" aria-label="기분 ${e}">${e}</button>`).join('')}</div>${goalDoneHTML()}${listHTML()}<button class="ch" style="margin:8px 0 16px" data-a="new">＋ 일정 추가</button></div>`;
+  return `<div class="mp"><div class="hd"><div><p class="mu${isRed(sel)?' hl':isSat(sel)?' bl':''}" style="margin:0">${subText}</p><b style="font-size:18px;font-weight:500">${d.getMonth()+1}월 ${d.getDate()}일</b></div><span class="mu">${wxS(sel)}</span></div><div class="mr"><span class="mu" style="font-size:12px;margin-right:2px;flex:none">기분</span>${MOODS.map(e => `<button type="button" class="mm${S.moods[sel]===e?' on':''}" data-a="mood" data-m="${e}" aria-label="기분 ${e}">${e}</button>`).join('')}</div>${diaryMiniCardHTML(sel)}${goalDoneHTML()}${listHTML()}<button class="ch on" style="margin:10px 0 2px;width:100%" data-a="new">＋ 일정 추가</button></div>`;
 }
 
 function calHTML(){
   const t = new Date(), cur = cm.y === t.getFullYear() && cm.m === t.getMonth();
-  return `<div id="ls"><div class="hd" style="margin-top:16px"><div><p class="mu" style="margin:0">${cm.y}년</p><div class="rw" style="align-items:center;gap:10px;margin:0"><h1 style="margin:0">${cm.m+1}월</h1>${goalSumHTML()}</div></div><div style="display:flex;align-items:center">${cur?'':'<button class="tx" data-a="mtoday">오늘</button>'}<button class="nv" data-a="calsrch" aria-label="기록 검색" title="일기·일정 검색" style="font-size:17px">🔍</button><button class="nv" data-a="mm" data-n="-1" aria-label="지난달">‹</button><button class="nv" data-a="mm" data-n="1" aria-label="다음달">›</button></div></div>${monthHTML()}</div>`;
+  return `<div id="ls"><div class="hd" style="margin-top:16px"><div><p class="mu" style="margin:0">${cm.y}년</p><div class="rw" style="align-items:center;gap:8px;margin:0;flex-wrap:wrap"><h1 style="margin:0">${cm.m+1}월</h1>${goalSumHTML()}${monthDiaryStatHTML()}</div></div><div style="display:flex;align-items:center">${cur?'':'<button class="tx" data-a="mtoday">오늘</button>'}<button class="nv" data-a="calsrch" aria-label="기록 검색" title="일기·일정 검색" style="font-size:17px">🔍</button><button class="nv" data-a="mm" data-n="-1" aria-label="지난달">‹</button><button class="nv" data-a="mm" data-n="1" aria-label="다음달">›</button></div></div>${monthHTML()}<div class="cal-detail-card">${dayPanelHTML()}</div></div>`;
 }
 
 /* 2. 월간 목표 */
@@ -127,7 +150,7 @@ function drawDay(){
   if (!SH) return;
   SH.innerHTML = `<div class="ov" data-a="ovx"><div class="sh" role="dialog" aria-modal="true" aria-label="선택한 날">${dayPanelHTML()}<button class="ch" style="margin:0 0 8px" data-a="dyc">닫기</button></div></div>`;
 }
-A.mp = d => { setSel(d.d); DY = true; render(); };
+A.mp = d => { setSel(d.d); DY = false; render(); };
 A.dyc = () => closeSheet();
 A.gorec = () => {
   if (typeof closeSheet === 'function') closeSheet();
@@ -142,9 +165,11 @@ A.mm = d => {
 };
 A.mtoday = () => { const t = new Date(); cm = { y: t.getFullYear(), m: t.getMonth() }; setSel(ymd(t)); render(); };
 A.mood = d => {
-  if (S.moods[sel] === d.m) delete S.moods[sel];
+  const cleared = S.moods[sel] === d.m;
+  if (cleared) delete S.moods[sel];
   else S.moods[sel] = d.m;
   save(); render();
+  toast(cleared ? '기분 표시를 지웠어요' : `${d.m} 기분을 달력에 기록했어요`);
 };
 document.addEventListener('keydown', e => { if (e.target.id === 'gi' && e.key === 'Enter') A.gadd(); });
 
@@ -577,7 +602,7 @@ A.srch_goitem = d => {
   const dt = dkey(d.d);
   cm = { y: dt.getFullYear(), m: dt.getMonth() };
   setSel(d.d);
-  DY = true;
+  DY = false;
   render();
 };
 A.srch_gorep = d => {

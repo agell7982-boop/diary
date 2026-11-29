@@ -45,7 +45,7 @@ function listHTML(){ return itemsListHTML() + repListHTML(); }
 
 function itemsListHTML(){
   const it = itemsOn(sel);
-  if (!it.length) return '<p class="mu" style="margin-top:24px">' + (tab === '일정' ? '이 날은 비어 있어요. 아래에 적어 보세요.' : '이 날은 비어 있어요.') + '</p>';
+  if (!it.length) return '<p class="mu" style="margin:' + (tab === '일정' ? '24px 0 0' : '8px 0 4px') + '">' + (tab === '일정' ? '이 날은 비어 있어요. 아래에 적어 보세요.' : '등록된 일정이 없어요.') + '</p>';
   return it.map(i => `<div class="r"><button class="ck${i.done?' dn':''}" role="checkbox" aria-checked="${i.done}" aria-label="완료 표시" data-a="done" data-id="${i.id}"></button><button class="rb" data-a="open" data-id="${i.id}"><span class="mu tm">${fmtTime(i.time)}</span><span class="ti${i.done?' dd':''}">${esc(i.title)}</span><span class="mu">${i.detail?'메모 ':''}${i.alarm!==null?'⏰ ':''}</span></button><button class="rd" data-a="rm" data-id="${i.id}" aria-label="삭제">삭제</button></div>`).join('');
 }
 
@@ -325,13 +325,6 @@ if (SH) {
     if (!T) return;
     if (e.target.id === 'q-d') T.detail = e.target.value;
     if (e.target.id === 'q-t') T.title = e.target.value;
-  });
-
-  SH.addEventListener('click', e => {
-    const b = e.target.closest('[data-a]');
-    if (!b) return;
-    if (b.dataset.a === 'ovx') { if (e.target === b) closeSheet(); return; }
-    if (A[b.dataset.a]) A[b.dataset.a](b.dataset);
   });
 }
 

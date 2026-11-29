@@ -242,8 +242,10 @@ async function runTest() {
   vm.runInContext(`
     A.tab({ t: '달력' });
     A.mp({ d: sel });
-    console.log('Day modal open state (DY):', DY);
-    closeSheet();
+    console.log('Inline day panel rendered in calHTML:', app.innerHTML.includes('cal-detail-card'));
+    A.mood({ m: '😀' });
+    console.log('Mood saved for sel:', S.moods[sel]);
+    if (S.moods[sel] !== '😀' || !app.innerHTML.includes('😀')) throw new Error('Mood selection failed');
     drawGoals();
     console.log('Goals modal open state (GS):', GS);
     closeSheet();
