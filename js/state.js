@@ -61,6 +61,7 @@ let S = {
   moods: {},
   weather: {},
   reps: [],
+  ddays: [],
   skip: {},
   rdone: {},
   diary: {},
@@ -86,6 +87,7 @@ function load() {
     if (r) {
       S = Object.assign(S, JSON.parse(r));
       if (!S.weather) S.weather = {};
+      if (!Array.isArray(S.ddays)) S.ddays = [];
       if (!S.cfg) S.cfg = {};
       if (S.cfg.lock === undefined) S.cfg.lock = true;
       if (S.cfg.showLunar === undefined) S.cfg.showLunar = true;
@@ -134,7 +136,9 @@ function syncWidgetData() {
 
     const bgColor = rgbArrToHex(S.cfg && S.cfg.bg, '#FAF8F4');
     const txColor = rgbArrToHex(S.cfg && S.cfg.tx, '#2B2A27');
-    da.updateWidget({ date: td, items, bgColor, txColor }).catch(() => {});
+    const nd = typeof nearestDday === 'function' ? nearestDday() : null;
+    const dday = nd ? `⏳ ${nd.title} ${nd.label}` : '';
+    da.updateWidget({ date: td, items, bgColor, txColor, dday }).catch(() => {});
   } catch (e) {}
 }
 
@@ -254,6 +258,31 @@ function repOn(r, k) {
   if (k < r.start) return false;
   if (r.kind === 'every') return Math.round((dkey(k) - dkey(r.start)) / DAY) % r.every === 0;
   return r.days.includes(dkey(k).getDay());
+}
+
+function ddayInfo(d) {
+  if (!d || !d.date) return null;
+  const tdStr = ymd(new Date());
+  const today = dkey(tdStr);
+  let target = dkey(d.date);
+  if (d.repeatYear) {
+    const [, m, day] = d.date.split('-').map(Number);
+    target = new Date(today.getFullYear(), m - 1, day, 12, 0, 0, 0);
+    if (target < today) {
+      target = new Date(today.getFullYear() + 1, m - 1, day, 12, 0, 0, 0);
+    }
+  }
+  const diff = Math.round((target - today) / DAY);
+  const label = diff === 0 ? 'D-Day' : (diff > 0 ? 'D-' + diff : 'D+' + Math.abs(diff));
+  return { diff, label, targetDate: ymd(target) };
+}
+
+function nearestDday() {
+  const list = (S.ddays || []).map(d => {
+    const info = ddayInfo(d);
+    return info ? { id: d.id, title: d.title, diff: info.diff, label: info.label } : null;
+  }).filter(x => x && x.diff >= 0).sort((a, b) => a.diff - b.diff);
+  return list[0] || null;
 }
 
 // 6. 한국 공휴일 계산

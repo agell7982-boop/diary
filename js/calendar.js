@@ -22,6 +22,10 @@ function monthHTML(){
   for (let d = 1; d <= n; d++) {
     const k = ymd(new Date(y, m, d));
     const hasD = typeof hasDiary === 'function' ? hasDiary(k) : (S.diary && S.diary[k] && ((S.diary[k].title && S.diary[k].title.trim()) || (S.diary[k].text && S.diary[k].text.trim()) || (S.diary[k].photos && S.diary[k].photos.length > 0)));
+    const hasDday = (S.ddays || []).some(dd => {
+      const info = typeof ddayInfo === 'function' ? ddayInfo(dd) : null;
+      return info ? info.targetDate === k : dd.date === k;
+    });
     let subTag = '';
     if (showL) {
       const ev = dayEvent(k);
@@ -37,7 +41,7 @@ function monthHTML(){
         subTag = `<span class="sub-lbl lu">${esc(lu.text)}</span>`;
       }
     }
-    h += `<button class="mc${k===td?' mt':''}${isRed(k)?' mh':isSat(k)?' mb':''}${k===sel?' ms':''}" data-a="mp" data-d="${k}" aria-label="${k}">${gd[k]?'<span class="gf" aria-label="목표 달성">🚩</span>':''}<b>${d}${hasD ? '<span class="cal-diary-icon" title="일기 작성됨">📝</span>' : ''}</b>${subTag}<span class="dt">${dotsFor(k)}</span><span class="mo">${S.moods[k]||''}</span></button>`;
+    h += `<button class="mc${k===td?' mt':''}${isRed(k)?' mh':isSat(k)?' mb':''}${k===sel?' ms':''}" data-a="mp" data-d="${k}" aria-label="${k}">${gd[k]?'<span class="gf" aria-label="목표 달성">🚩</span>':''}<b>${d}${hasD ? '<span class="cal-diary-icon" title="일기 작성됨">📝</span>' : ''}${hasDday ? '<span class="cal-diary-icon" title="디데이">⏳</span>' : ''}</b>${subTag}<span class="dt">${dotsFor(k)}</span><span class="mo">${S.moods[k]||''}</span></button>`;
   }
   return h + '</div>';
 }
@@ -60,12 +64,13 @@ function dayPanelHTML(){
   else if (hn) subText += ' · ' + hn;
   const hasD = typeof hasDiary === 'function' ? hasDiary(sel) : false;
 
-  return `<div class="mp"><div class="hd"><div><p class="mu${isRed(sel)?' hl':isSat(sel)?' bl':''}" style="margin:0">${subText}</p><b style="font-size:18px;font-weight:500">${d.getMonth()+1}월 ${d.getDate()}일</b></div><span class="mu">${wxS(sel)}</span></div><div class="mr"><span class="mu" style="font-size:12px;margin-right:2px;flex:none">기분</span>${MOODS.map(e => `<button type="button" class="mm${S.moods[sel]===e?' on':''}" data-a="mood" data-m="${e}" aria-label="기분 ${e}">${e}</button>`).join('')}</div>${goalDoneHTML()}${listHTML()}<div class="rw" style="gap:8px;margin:10px 0 12px"><button class="ch on" style="flex:1" data-a="new">＋ 일정 추가</button><button class="ch" data-a="gorec">${hasD ? '📖 일기 보기' : '✍️ 일기 쓰기'}</button></div></div>`;
+  return `<div class="mp"><div class="hd"><div><p class="mu${isRed(sel)?' hl':isSat(sel)?' bl':''}" style="margin:0">${subText}</p><b style="font-size:18px;font-weight:500">${d.getMonth()+1}월 ${d.getDate()}일</b></div><span class="mu">${wxS(sel)}</span></div><div class="mr"><span class="mu" style="font-size:12px;margin-right:2px;flex:none">기분</span>${MOODS.map(e => `<button type="button" class="mm${S.moods[sel]===e?' on':''}" data-a="mood" data-m="${e}" aria-label="기분 ${e}">${e}</button>`).join('')}</div>${goalDoneHTML()}${listHTML()}<div class="rw" style="gap:8px;margin:10px 0 12px"><button class="ch on" style="flex:1" data-a="new">＋ 일정 추가</button><button class="ch" data-a="gorec">${hasD ? '📖 일기 보기' : '✍️ 일기 쓰기'}</button><button class="ch" data-a="dday_quick" title="이 날 디데이 등록">⏳</button></div></div>`;
 }
 
 function calHTML(){
   const t = new Date(), cur = cm.y === t.getFullYear() && cm.m === t.getMonth();
-  return `<div id="ls" class="cal-ls"><div class="hd" style="margin-top:16px;flex:none"><div><p class="mu" style="margin:0">${cm.y}년</p><div class="rw" style="align-items:center;gap:8px;margin:0;flex-wrap:wrap"><h1 style="margin:0">${cm.m+1}월</h1>${goalSumHTML()}${monthDiaryStatHTML()}</div></div><div style="display:flex;align-items:center">${cur?'':'<button class="tx" data-a="mtoday">오늘</button>'}<button class="nv" data-a="calsrch" aria-label="기록 검색" title="일기·일정 검색" style="font-size:17px">🔍</button><button class="nv" data-a="mm" data-n="-1" aria-label="지난달">‹</button><button class="nv" data-a="mm" data-n="1" aria-label="다음달">›</button></div></div>${monthHTML()}</div>`;
+  const nd = typeof nearestDday === 'function' ? nearestDday() : null;
+  return `<div id="ls" class="cal-ls"><div class="hd" style="margin-top:16px;flex:none"><div><p class="mu" style="margin:0">${cm.y}년</p><div class="rw" style="align-items:center;gap:8px;margin:0;flex-wrap:wrap"><h1 style="margin:0">${cm.m+1}월</h1>${goalSumHTML()}<button type="button" class="cal-month-stat" data-a="dday_open" title="디데이 관리">⏳ ${nd ? esc(nd.title) + ' ' + nd.label : '디데이'}</button>${monthDiaryStatHTML()}</div></div><div style="display:flex;align-items:center">${cur?'':'<button class="tx" data-a="mtoday">오늘</button>'}<button class="nv" data-a="calsrch" aria-label="기록 검색" title="일기·일정 검색" style="font-size:17px">🔍</button><button class="nv" data-a="mm" data-n="-1" aria-label="지난달">‹</button><button class="nv" data-a="mm" data-n="1" aria-label="다음달">›</button></div></div>${monthHTML()}</div>`;
 }
 
 /* 2. 월간 목표 */
@@ -345,8 +350,39 @@ if (SH) {
   });
 }
 
-/* 5. 달력 통합 검색 (일기 제목·내용 & 일정) */
-let SRCH = false, SRCH_Q = '', SRCH_TAB = 'all';
+/* 5. 달력 통합 검색 (일기 제목·내용 & 일정 + 기간 필터) */
+let SRCH = false, SRCH_Q = '', SRCH_TAB = 'all', SRCH_PER = 'all', SRCH_FROM = '', SRCH_TO = '', SRCH_PHOTO = false;
+
+function getSearchDateRange(){
+  const now = new Date();
+  const td = ymd(now);
+  if (SRCH_PER === 'day') return { from: td, to: td };
+  if (SRCH_PER === 'week') {
+    const d = new Date(now);
+    const s = new Date(d); s.setDate(d.getDate() - d.getDay());
+    const e = new Date(s); e.setDate(s.getDate() + 6);
+    return { from: ymd(s), to: ymd(e) };
+  }
+  if (SRCH_PER === 'month') {
+    const y = now.getFullYear(), m = now.getMonth();
+    return { from: ymd(new Date(y, m, 1)), to: ymd(new Date(y, m + 1, 0)) };
+  }
+  if (SRCH_PER === 'year') {
+    const y = now.getFullYear();
+    return { from: `${y}-01-01`, to: `${y}-12-31` };
+  }
+  if (SRCH_PER === 'custom') {
+    return { from: SRCH_FROM || '', to: SRCH_TO || '' };
+  }
+  return { from: '', to: '' };
+}
+
+function inSearchRange(dateStr, range){
+  if (!dateStr) return false;
+  if (range.from && dateStr < range.from) return false;
+  if (range.to && dateStr > range.to) return false;
+  return true;
+}
 
 function srchHighlight(text, q){
   const raw = String(text || '');
@@ -375,6 +411,8 @@ function srchSnippet(text, q){
 function collectSearchMatches(){
   const q = SRCH_Q.trim();
   const ql = q.toLowerCase();
+  const range = getSearchDateRange();
+  const hasRange = !!(range.from || range.to);
   const isLocked = !!(S.cfg && S.cfg.lock && (typeof U === 'undefined' || !U));
 
   const diaries = [];
@@ -386,7 +424,9 @@ function collectSearchMatches(){
     }).sort((a, b) => b.localeCompare(a));
 
     keys.forEach(k => {
+      if (hasRange && !inSearchRange(k, range)) return;
       const dy = S.diary[k];
+      if (SRCH_PHOTO && !(dy.photos && dy.photos.length > 0)) return;
       const title = dy.title || '';
       const text = dy.text || '';
       const wx = dy.weather || '';
@@ -398,30 +438,48 @@ function collectSearchMatches(){
   }
 
   const items = [];
-  if (ql) {
+  if (ql || hasRange) {
     (S.items || []).slice().sort((a, b) => (b.date || '').localeCompare(a.date || '') || (a.time || '').localeCompare(b.time || '')).forEach(it => {
+      if (hasRange && !inSearchRange(it.date, range)) return;
       const t = it.title || '', d = it.detail || '', dt = it.date || '';
-      if (t.toLowerCase().includes(ql) || d.toLowerCase().includes(ql) || dt.includes(ql)) {
+      if (!ql || t.toLowerCase().includes(ql) || d.toLowerCase().includes(ql) || dt.includes(ql)) {
         items.push({ kind: 'item', item: it });
       }
     });
-    (S.reps || []).forEach(r => {
-      const t = r.title || '', d = r.detail || '';
-      if (t.toLowerCase().includes(ql) || d.toLowerCase().includes(ql)) {
-        items.push({ kind: 'rep', rep: r });
-      }
-    });
+    if (!hasRange && ql) {
+      (S.reps || []).forEach(r => {
+        const t = r.title || '', d = r.detail || '';
+        if (t.toLowerCase().includes(ql) || d.toLowerCase().includes(ql)) {
+          items.push({ kind: 'rep', rep: r });
+        }
+      });
+    }
   }
 
-  return { diaries, items, isLocked, q };
+  return { diaries, items, isLocked, q, hasRange };
 }
 
 function searchTabsAndBodyHTML(){
-  const { diaries, items, isLocked, q } = collectSearchMatches();
+  const { diaries, items, isLocked, q, hasRange } = collectSearchMatches();
   const showDiary = SRCH_TAB === 'all' || SRCH_TAB === 'diary';
   const showItem = SRCH_TAB === 'all' || SRCH_TAB === 'item';
 
-  const tabsHtml = `
+  const periods = [['all','전체'],['day','오늘'],['week','이번 주'],['month','이번 달'],['year','올해'],['custom','기간 지정']];
+  const periodHtml = `
+    <div class="srch-periods">
+      ${periods.map(([v, l]) => `<button type="button" class="ch${SRCH_PER===v?' on':''}" data-a="srch_per" data-p="${v}">${l}</button>`).join('')}
+      <button type="button" class="ch${SRCH_PHOTO?' on':''}" data-a="srch_pho" title="사진이 첨부된 일기만 보기">📷 사진만</button>
+    </div>
+    ${SRCH_PER === 'custom' ? `
+      <div class="srch-date-range">
+        <input id="srch-from" class="in" type="date" value="${esc(SRCH_FROM)}" aria-label="시작일">
+        <span class="mu">~</span>
+        <input id="srch-to" class="in" type="date" value="${esc(SRCH_TO)}" aria-label="종료일">
+      </div>
+    ` : ''}
+  `;
+
+  const tabsHtml = periodHtml + `
     <div class="srch-tabs">
       <button type="button" class="ch${SRCH_TAB==='all'?' on':''}" data-a="srch_tab" data-t="all">전체 (${(isLocked ? 0 : diaries.length) + items.length})</button>
       <button type="button" class="ch${SRCH_TAB==='diary'?' on':''}" data-a="srch_tab" data-t="diary">📖 일기 (${isLocked ? '🔒' : diaries.length})</button>
@@ -473,9 +531,9 @@ function searchTabsAndBodyHTML(){
   }
 
   if (showItem) {
-    if (!q) {
+    if (!q && !hasRange) {
       if (SRCH_TAB === 'item') {
-        bodyHtml += `<p class="mu" style="text-align:center;padding:24px 0;font-size:13px">일정 제목이나 메모 키워드를 입력하면 찾아드려요 🔍</p>`;
+        bodyHtml += `<p class="mu" style="text-align:center;padding:24px 0;font-size:13px">일정 제목이나 기간을 선택하면 찾아드려요 🔍</p>`;
       }
     } else if (items.length > 0) {
       bodyHtml += items.map(entry => {
@@ -565,6 +623,16 @@ A.calsrch = () => {
 };
 A.srch_close = () => { SRCH = false; closeSheet(); };
 A.srch_tab = d => { SRCH_TAB = d.t || 'all'; updateSearchResults(); };
+A.srch_per = d => {
+  SRCH_PER = d.p || 'all';
+  if (SRCH_PER === 'custom' && !SRCH_FROM && !SRCH_TO) {
+    const td = ymd(new Date());
+    SRCH_FROM = td.slice(0, 8) + '01';
+    SRCH_TO = td;
+  }
+  updateSearchResults();
+};
+A.srch_pho = () => { SRCH_PHOTO = !SRCH_PHOTO; updateSearchResults(); };
 A.srch_clear = () => {
   SRCH_Q = '';
   const inp = $('srch-in');
@@ -614,6 +682,11 @@ A.srch_unlock = async () => {
 };
 
 if (SH) {
+  SH.addEventListener('change', e => {
+    if (!e.target) return;
+    if (e.target.id === 'srch-from') { SRCH_FROM = e.target.value; updateSearchResults(); }
+    else if (e.target.id === 'srch-to') { SRCH_TO = e.target.value; updateSearchResults(); }
+  });
   SH.addEventListener('input', e => {
     if (e.target && e.target.id === 'srch-in') {
       SRCH_Q = e.target.value;
@@ -627,3 +700,56 @@ if (SH) {
     }
   });
 }
+
+/* 6. 디데이(D-Day) 관리 모달 */
+function drawDdays(defaultDate){
+  if (!SH) return;
+  const list = (S.ddays || []).map(d => {
+    const info = typeof ddayInfo === 'function' ? ddayInfo(d) : { label: '', diff: 0 };
+    return `<div class="r"><div class="rb" style="cursor:default"><span class="dday-pill" style="flex:none">${info ? info.label : ''}</span><span class="ti">${esc(d.title)}</span><span class="mu" style="font-size:12px">${d.date}${d.repeatYear ? ' · 매년' : ''}</span></div><button type="button" class="rd" data-a="dday_del" data-id="${d.id}">삭제</button></div>`;
+  }).join('') || '<p class="mu" style="margin:8px 0 12px">등록된 디데이가 없어요. 여행, 기념일, 시험 등을 등록해 보세요!</p>';
+
+  const initDate = defaultDate || sel || ymd(new Date());
+  SH.innerHTML = `<div class="ov" data-a="ovx"><div class="sh" role="dialog" aria-modal="true" aria-label="디데이 관리">
+    <div class="hd"><div><p class="mu" style="margin:0">일정 · 위젯 연동</p><b style="font-size:18px;font-weight:500">⏳ 디데이(D-Day) 관리</b></div><button type="button" class="ch" data-a="dyc" style="min-height:36px;padding:0 12px;font-size:13px">닫기</button></div>
+    <div style="max-height:32vh;overflow:auto;margin:8px 0 12px">${list}</div>
+    <div style="border-top:1px solid var(--ln);padding-top:10px">
+      <input id="dd-title" class="in" placeholder="디데이 제목 (예: 제주도 여행, 생일)" aria-label="디데이 제목">
+      <div class="rw" style="align-items:center;margin:4px 0 10px">
+        <input id="dd-date" class="in" type="date" value="${esc(initDate)}" style="margin:0;flex:1" aria-label="디데이 날짜">
+        <label class="mu" style="display:flex;align-items:center;gap:4px;font-size:12px;flex:none;cursor:pointer"><input id="dd-rep" type="checkbox"> 매년 반복</label>
+      </div>
+      <button type="button" class="ch on" style="width:100%" data-a="dday_add">＋ 디데이 추가</button>
+    </div>
+  </div></div>`;
+}
+
+A.dday_open = () => {
+  try { history.pushState({ modal: 'dday' }, ''); } catch (e) {}
+  drawDdays();
+};
+A.dday_quick = () => {
+  DY = false;
+  try { history.pushState({ modal: 'dday' }, ''); } catch (e) {}
+  drawDdays(sel);
+};
+A.dday_add = () => {
+  const t = ($('dd-title')?.value || '').trim();
+  const dt = $('dd-date')?.value || '';
+  const rep = !!($('dd-rep')?.checked);
+  if (!t) { toast('디데이 제목을 적어 주세요'); return; }
+  if (!dt) { toast('날짜를 골라 주세요'); return; }
+  if (!Array.isArray(S.ddays)) S.ddays = [];
+  S.ddays.push({ id: uid(), title: t, date: dt, repeatYear: rep });
+  save();
+  drawDdays(dt);
+  render();
+  toast('디데이를 추가했어요 ⏳');
+};
+A.dday_del = d => {
+  S.ddays = (S.ddays || []).filter(x => x.id !== d.id);
+  save();
+  drawDdays();
+  render();
+  toast('디데이를 삭제했어요');
+};

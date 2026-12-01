@@ -60,6 +60,8 @@ public class DiaryWidgetProvider extends AppWidgetProvider {
         String todayStr = new SimpleDateFormat("yyyy-MM-dd", Locale.KOREA).format(new Date());
         String headerStr = new SimpleDateFormat("M월 d일 EEEE", Locale.KOREA).format(new Date());
         views.setTextViewText(R.id.widget_date, headerStr);
+        String ddayStr = prefs.getString("dday", "");
+        views.setTextViewText(R.id.widget_dday, ddayStr);
 
         String savedDate = prefs.getString("date", "");
         String itemsJson = prefs.getString("items", "[]");

@@ -402,6 +402,19 @@ async function runTest() {
       A.srch_close();
       if (SRCH !== false) throw new Error('Search failed to close');
       console.log('Search close: PASS');
+
+      // Period filter & D-Day tests
+      A.calsrch();
+      A.srch_per({ p: 'year' });
+      const yearRes = collectSearchMatches();
+      if (!yearRes.hasRange) throw new Error('Period filter failed');
+      A.srch_per({ p: 'all' });
+      A.srch_close();
+
+      S.ddays.push({ id: 'dd1', title: '연말 여행', date: '2026-12-25', repeatYear: false });
+      const nd = nearestDday();
+      if (!nd || nd.title !== '연말 여행') throw new Error('D-Day nearest failed');
+      console.log('D-Day nearest:', nd.title, nd.label);
     })()
   `, ctx);
 

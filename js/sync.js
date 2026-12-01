@@ -103,7 +103,7 @@ function splitS() {
   Object.entries(S.moods).forEach(([d, m]) => { get(ym(d)).moods[d] = m; });
   Object.entries(S.goalsM).forEach(([k, g]) => { if (g.length) get(k).goals = g; });
   ['rdone', 'skip'].forEach(f => Object.keys(S[f]).forEach(k => { get(ym(k))[f][k] = 1; }));
-  return { meta: clone({ reps: S.reps, cfg: S.cfg, fmt12: S.fmt12 }), months: clone(months), photos };
+  return { meta: clone({ reps: S.reps, ddays: S.ddays || [], cfg: S.cfg, fmt12: S.fmt12 }), months: clone(months), photos };
 }
 const emptyDoc = r => !(r.items || []).length && !Object.keys(r.diary || {}).length && !Object.keys(r.moods || {}).length && !(r.goals || []).length && !Object.keys(r.rdone || {}).length && !Object.keys(r.skip || {}).length;
 const mstrip = r => { const { u, ...x } = r; return clone(x); };
@@ -227,6 +227,7 @@ async function syPull() {
       if (was !== undefined && cur === was) {
         if ((rm.u || 0) > (M.u._meta || 0)) {
           S.reps = rm.reps || [];
+          if (Array.isArray(rm.ddays)) S.ddays = rm.ddays;
           if (rm.cfg) S.cfg = Object.assign(S.cfg, rm.cfg);
           if (rm.fmt12 !== undefined) S.fmt12 = rm.fmt12;
           changed = true;
@@ -266,7 +267,7 @@ async function syAuthChanged(u) {
         await SY.auth.signOut();
         return;
       }
-      Object.assign(S, { items: [], goals: [], goalsM: {}, moods: {}, reps: [], skip: {}, rdone: {}, diary: {} });
+      Object.assign(S, { items: [], goals: [], goalsM: {}, moods: {}, reps: [], ddays: [], skip: {}, rdone: {}, diary: {} });
       SY.user = null;
       save();
       SY.user = u;

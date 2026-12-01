@@ -611,6 +611,7 @@ public class DiaryAlarmPlugin extends Plugin {
             JSArray items = call.getArray("items");
             String bgColor = call.getString("bgColor", "#FAF8F4");
             String txColor = call.getString("txColor", "#2B2A27");
+            String dday = call.getString("dday", "");
 
             Context ctx = getContext();
             SharedPreferences prefs = ctx.getSharedPreferences(DiaryWidgetProvider.WIDGET_PREFS, Context.MODE_PRIVATE);
@@ -619,6 +620,7 @@ public class DiaryAlarmPlugin extends Plugin {
                     .putString("items", items != null ? items.toString() : "[]")
                     .putString("bgColor", bgColor != null ? bgColor : "#FAF8F4")
                     .putString("txColor", txColor != null ? txColor : "#2B2A27")
+                    .putString("dday", dday != null ? dday : "")
                     .apply();
 
             DiaryWidgetProvider.updateAllWidgets(ctx);

@@ -1,7 +1,7 @@
 {
-  "version": "2.8.0",
+  "version": "2.8.1",
   "buildDate": "2026-12-01",
-  "releaseNotes": "1) 안드로이드 바탕화면 홈 위젯(4x2, 크기 조절 가능) 추가 — 오늘 일정 실시간 표시 및 설정 테마 색상 자동 연동 2) 다른 달(다음 주 등) 일정 추가 후 동기화 시 일정이 사라지던 버그 수정",
+  "releaseNotes": "1) 달력·일기 검색에 기간 필터(전체/오늘/이번 주/이번 달/올해/직접 지정) 및 사진만 보기 필터 추가 2) 디데이(D-Day) 카운터 신설(일정·달력·바탕화면 홈 위젯 동시 표기 및 매년 반복 지원)",
   "apkUrl": "https://github.com/agell7982-boop/diary/raw/main/diary-debug.apk",
   "apkShortUrl": "https://is.gd/mydiaryapk"
 }

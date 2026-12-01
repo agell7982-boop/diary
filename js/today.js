@@ -24,8 +24,9 @@ function headHTML(){
   else if (hn) subText += ' · ' + hn;
   const wx = wxT(sel);
   if (wx) subText += wx;
+  const nd = typeof nearestDday === 'function' ? nearestDday() : null;
 
-  return `<div class="hd"><div><p class="mu${isRed(sel)?' hl':isSat(sel)?' bl':''}" style="margin:0">${subText}</p><h1 style="margin:0">${d.getMonth()+1}월 ${d.getDate()}일</h1></div><div>${home?'':'<button class="tx" data-a="today">오늘</button>'}<button class="nv" data-a="wk" data-n="-1" aria-label="지난주">‹</button><button class="nv" data-a="wk" data-n="1" aria-label="다음주">›</button></div></div>`;
+  return `<div class="hd"><div><p class="mu${isRed(sel)?' hl':isSat(sel)?' bl':''}" style="margin:0">${subText}</p><div class="rw" style="align-items:center;gap:8px;margin:0;flex-wrap:wrap"><h1 style="margin:0">${d.getMonth()+1}월 ${d.getDate()}일</h1>${nd?`<button type="button" class="dday-pill" data-a="dday_open">⏳ ${esc(nd.title)} ${nd.label}</button>`:''}</div></div><div>${home?'':'<button class="tx" data-a="today">오늘</button>'}<button class="nv" data-a="wk" data-n="-1" aria-label="지난주">‹</button><button class="nv" data-a="wk" data-n="1" aria-label="다음주">›</button></div></div>`;
 }
 
 function weekHTML(){
