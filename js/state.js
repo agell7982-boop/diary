@@ -68,6 +68,8 @@ let S = {
   cfg: {
     lock: true,
     showLunar: true,
+    lockScreenWidget: false,
+    widget: { shape: 'square', alpha: 100, bg: null, tx: null },
     alarmSound: 'chime',
     alarmVol: 80,
     bgKeepAlive: true,
@@ -91,6 +93,8 @@ function load() {
       if (!S.cfg) S.cfg = {};
       if (S.cfg.lock === undefined) S.cfg.lock = true;
       if (S.cfg.showLunar === undefined) S.cfg.showLunar = true;
+      if (S.cfg.lockScreenWidget === undefined) S.cfg.lockScreenWidget = false;
+      if (!S.cfg.widget) S.cfg.widget = { shape: 'square', alpha: 100, bg: null, tx: null };
       if (!S.cfg.dailyRoutine) {
         S.cfg.dailyRoutine = {
           enabled: false,
@@ -134,11 +138,15 @@ function syncWidgetData() {
     evs.sort((a, b) => a.sort.localeCompare(b.sort));
     const items = evs.map(({ time, title, done }) => ({ time, title, done }));
 
-    const bgColor = rgbArrToHex(S.cfg && S.cfg.bg, '#FAF8F4');
-    const txColor = rgbArrToHex(S.cfg && S.cfg.tx, '#2B2A27');
+    const wg = (S.cfg && S.cfg.widget) || {};
+    const bgColor = wg.bg || rgbArrToHex(S.cfg && S.cfg.bg, '#FAF8F4');
+    const txColor = wg.tx || rgbArrToHex(S.cfg && S.cfg.tx, '#2B2A27');
+    const shape = wg.shape || 'square';
+    const alpha = wg.alpha !== undefined ? wg.alpha : 100;
+    const lockScreenEnabled = !!(S.cfg && S.cfg.lockScreenWidget);
     const nd = typeof nearestDday === 'function' ? nearestDday() : null;
     const dday = nd ? `⏳ ${nd.title} ${nd.label}` : '';
-    da.updateWidget({ date: td, items, bgColor, txColor, dday }).catch(() => {});
+    da.updateWidget({ date: td, items, bgColor, txColor, dday, shape, alpha, lockScreenEnabled }).catch(() => {});
   } catch (e) {}
 }
 

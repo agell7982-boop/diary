@@ -612,6 +612,9 @@ public class DiaryAlarmPlugin extends Plugin {
             String bgColor = call.getString("bgColor", "#FAF8F4");
             String txColor = call.getString("txColor", "#2B2A27");
             String dday = call.getString("dday", "");
+            String shape = call.getString("shape", "square");
+            int alpha = call.getInt("alpha", 100);
+            boolean lockScreenEnabled = call.getBoolean("lockScreenEnabled", false);
 
             Context ctx = getContext();
             SharedPreferences prefs = ctx.getSharedPreferences(DiaryWidgetProvider.WIDGET_PREFS, Context.MODE_PRIVATE);
@@ -621,6 +624,9 @@ public class DiaryAlarmPlugin extends Plugin {
                     .putString("bgColor", bgColor != null ? bgColor : "#FAF8F4")
                     .putString("txColor", txColor != null ? txColor : "#2B2A27")
                     .putString("dday", dday != null ? dday : "")
+                    .putString("shape", shape != null ? shape : "square")
+                    .putInt("alpha", Math.max(0, Math.min(100, alpha)))
+                    .putBoolean("lockScreenEnabled", lockScreenEnabled)
                     .apply();
 
             DiaryWidgetProvider.updateAllWidgets(ctx);
