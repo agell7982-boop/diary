@@ -1,7 +1,7 @@
 {
-  "version": "2.9.2",
+  "version": "2.9.3",
   "buildDate": "2026-12-01",
-  "releaseNotes": "잠금화면 위젯 카드에서 커스텀 레이아웃을 가리던 스타일 충돌을 제거하고 기본 상태에서도 일정 3줄이 바로 펼쳐진 모양으로 보이도록 개선",
+  "releaseNotes": "잠금화면 알림 및 위젯 커스텀 기능을 제거하고 깔끔한 디데이(D-Day) + 바탕화면 홈 위젯 기준(v2.8.2)으로 완전 원복 (상단 고정 알림 자동 정리 포함)",
   "apkUrl": "https://github.com/agell7982-boop/diary/raw/main/diary-debug.apk",
   "apkShortUrl": "https://is.gd/mydiaryapk"
 }

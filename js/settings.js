@@ -23,9 +23,9 @@ function refreshNativeAlarmStatus(){
     }
   }).catch(()=>{});
 }
-let SET_SEC_OPEN={account:false,theme:false,widget:false,alarm:false,daily:false,font:false,lock:false};
+let SET_SEC_OPEN={account:false,theme:false,alarm:false,daily:false,font:false,lock:false};
 const SOUND_NAMES={chime:'맑은 차임 (기본)',beep:'디지털 시계 비프',bell:'부드러운 종소리',marimba:'경쾌한 마림바',custom:'내 음원 파일'};
-const APP_CURRENT_VERSION = '2.9.2';
+const APP_CURRENT_VERSION = '2.9.3';
 let UPDATE_STATUS = {
   checked: false,
   hasUpdate: false,
@@ -542,78 +542,7 @@ ${UPDATE_STATUS.hasUpdate ? `
   ` : ''}
 </div>
 
-<!-- 6. 위젯 & 잠금화면 설정 카드 -->
-${(()=>{
-  const wg=S.cfg.widget||{shape:'square',alpha:100,bg:null,tx:null};
-  const wgBg=wg.bg||(typeof rgbArrToHex==='function'?rgbArrToHex(S.cfg.bg,'#FAF8F4'):'#FAF8F4');
-  const wgTx=wg.tx||(typeof rgbArrToHex==='function'?rgbArrToHex(S.cfg.tx,'#2B2A27'):'#2B2A27');
-  const wgShape=wg.shape||'square';
-  const wgAlpha=wg.alpha!==undefined?wg.alpha:100;
-  const radiusPx=wgShape==='round'?'18px':wgShape==='soft'?'8px':'0px';
-  const bgRgb=rgbOf(wgBg);
-  const previewBg=`rgba(${bgRgb[0]},${bgRgb[1]},${bgRgb[2]},${wgAlpha/100})`;
-  const shapeNames={square:'직각 네모',soft:'약간 둥금',round:'둥근 모서리'};
-  return `<div class="set-card${SET_SEC_OPEN.widget?'':' closed'}">
-    ${secCardHead('widget', '📱 위젯 & 잠금화면 설정', '잠금화면 오늘 일정 표시, 위젯 모서리 모양·투명도·색상 커스텀', `${S.cfg.lockScreenWidget?'🔒 잠금화면 ON':'홈 위젯'} · ${shapeNames[wgShape]||'직각'}`)}
-    ${SET_SEC_OPEN.widget ? `
-      <div class="set-card-body">
-        <div class="set-row">
-          <div style="padding-right:10px">
-            <div style="font-size:14px;font-weight:500">잠금화면 오늘 일정 항상 표시</div>
-            <div class="mu" style="font-size:12px;margin-top:2px">휴대폰이 잠겨 있을 때도 잠금화면과 상단 알림창에 오늘 일정과 디데이를 무음 카드로 띄워줘요.</div>
-            <div class="mu" style="font-size:11px;margin-top:3px">💡 갤럭시에서 내용이 숨겨져 보이면 [휴대폰 설정 &gt; 알림 &gt; 잠금화면 알림 &gt; 내용 표시]를 켜주세요.</div>
-          </div>
-          <button class="ch${S.cfg.lockScreenWidget?' on':''}" data-a="lswtog" style="flex:none;white-space:nowrap">${S.cfg.lockScreenWidget?'켜짐':'꺼짐'}</button>
-        </div>
-
-        <div class="set-col">
-          <div style="font-size:13px;font-weight:500;margin-bottom:8px">위젯 미리보기</div>
-          <div style="padding:12px;border-radius:14px;background:linear-gradient(135deg,#7aa0c4,#b7cbb9);border:1px solid var(--bd)">
-            <div style="background:${previewBg};color:${wgTx};border-radius:${radiusPx};padding:12px 14px;border:1px solid rgba(0,0,0,0.1)">
-              <div style="display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:13.5px">
-                <span>12월 1일 화요일</span>
-                <span style="font-size:11px;opacity:0.75">2건</span>
-              </div>
-              <div style="font-size:11.5px;margin-top:5px;line-height:1.5">• 09:00 회의<br>• 14:30 병원 예약</div>
-            </div>
-          </div>
-        </div>
-
-        <div class="set-col">
-          <div style="font-size:13px;font-weight:500;margin-bottom:6px">위젯 모서리 모양</div>
-          <div class="rw" style="gap:6px;flex-wrap:wrap">
-            <button class="ch${wgShape==='square'?' on':''}" data-a="wgshape" data-v="square">직각 (네모)</button>
-            <button class="ch${wgShape==='soft'?' on':''}" data-a="wgshape" data-v="soft">약간 둥금</button>
-            <button class="ch${wgShape==='round'?' on':''}" data-a="wgshape" data-v="round">둥금</button>
-          </div>
-        </div>
-
-        <div class="set-col">
-          <div style="font-size:13px;font-weight:500;margin-bottom:6px">위젯 배경 투명도</div>
-          <div class="rw" style="gap:6px;flex-wrap:wrap">
-            ${[[100,'100%'],[75,'75%'],[45,'45%'],[0,'투명(0%)']].map(([a,lbl])=>`<button class="ch${wgAlpha===a?' on':''}" data-a="wgalpha" data-v="${a}">${lbl}</button>`).join('')}
-          </div>
-        </div>
-
-        <div class="set-col">
-          <div style="font-size:13px;font-weight:500;margin-bottom:6px">위젯 색상 설정</div>
-          <div class="rw" style="gap:6px;flex-wrap:wrap;margin-bottom:8px">
-            <button class="ch" data-a="wgpreset" data-bg="" data-tx="">앱 테마와 같게</button>
-            <button class="ch" data-a="wgpreset" data-bg="#ffffff" data-tx="#222222">깔끔한 화이트</button>
-            <button class="ch" data-a="wgpreset" data-bg="#1e2024" data-tx="#f4f5f7">모던 블랙</button>
-            <button class="ch" data-a="wgpreset" data-bg="#faf8f4" data-tx="#2b2a27">베이지</button>
-          </div>
-          <div class="rw" style="gap:14px;align-items:center">
-            <label class="mu" style="display:flex;align-items:center;gap:6px;font-size:13px">배경색 <input id="wg-bg" type="color" class="pk" value="${wgBg}" aria-label="위젯 배경색"></label>
-            <label class="mu" style="display:flex;align-items:center;gap:6px;font-size:13px">글자색 <input id="wg-tx" type="color" class="pk" value="${wgTx}" aria-label="위젯 글자색"></label>
-          </div>
-        </div>
-      </div>
-    ` : ''}
-  </div>`;
-})()}
-
-<!-- 7. 일기 보안 & 비밀번호 카드 -->
+<!-- 6. 일기 보안 & 비밀번호 카드 -->
 <div class="set-card${SET_SEC_OPEN.lock?'':' closed'}" style="margin-bottom:28px">
   ${secCardHead('lock', '🔐 일기 보안 & 비밀번호', '비밀번호 설정 및 타인의 일기 열람 방지 잠금', S.cfg.lock ? '🔒 잠금 켜짐' : '🔓 잠금 꺼짐')}
   ${SET_SEC_OPEN.lock ? `
@@ -708,38 +637,6 @@ A.cfgcancel=()=>{
 };
 
 A.fmt2=()=>{S.fmt12=!S.fmt12;save();render()};
-A.lswtog=async()=>{
-  if(isNativeApp() && window.Capacitor && window.Capacitor.isPluginAvailable('LocalNotifications')){
-    const { LocalNotifications } = window.Capacitor.Plugins;
-    try{
-      const perm = await LocalNotifications.checkPermissions();
-      if(perm.display !== 'granted') await LocalNotifications.requestPermissions();
-    }catch(e){}
-  }
-  S.cfg.lockScreenWidget = !S.cfg.lockScreenWidget;
-  save();
-  render();
-  toast(S.cfg.lockScreenWidget ? '잠금화면 오늘 일정 표시가 켜졌어요 🔒' : '잠금화면 표시가 꺼졌어요');
-};
-A.wgshape=d=>{
-  if(!S.cfg.widget)S.cfg.widget={shape:'square',alpha:100,bg:null,tx:null};
-  S.cfg.widget.shape=d.v||'square';
-  save();render();
-  toast('위젯 모양이 적용되었어요');
-};
-A.wgalpha=d=>{
-  if(!S.cfg.widget)S.cfg.widget={shape:'square',alpha:100,bg:null,tx:null};
-  S.cfg.widget.alpha=+d.v;
-  save();render();
-  toast('위젯 투명도가 적용되었어요');
-};
-A.wgpreset=d=>{
-  if(!S.cfg.widget)S.cfg.widget={shape:'square',alpha:100,bg:null,tx:null};
-  S.cfg.widget.bg=d.bg||null;
-  S.cfg.widget.tx=d.tx||null;
-  save();render();
-  toast(d.bg?'위젯 색상이 적용되었어요 🎨':'위젯 색상이 앱 테마와 연동되었어요');
-};
 A.lunartog=()=>{
   S.cfg.showLunar = S.cfg.showLunar === false;
   save();
@@ -1224,8 +1121,6 @@ if(k&&(t.classList.contains('rg')||t.classList.contains('rn'))){
   updateColorPreview(k,c,t.closest('.cp'));
 }
 else if(k&&t.classList.contains('pk'))updateColorPreview(k,rgbOf(t.value),t.closest('.cp'))
-else if(t.id==='wg-bg'){if(!S.cfg.widget)S.cfg.widget={shape:'square',alpha:100,bg:null,tx:null};S.cfg.widget.bg=t.value;save();render();}
-else if(t.id==='wg-tx'){if(!S.cfg.widget)S.cfg.widget={shape:'square',alpha:100,bg:null,tx:null};S.cfg.widget.tx=t.value;save();render();}
 else if(t.id==='alm-vol'){
   TEMP_VOL=+t.value;
   const el=$('vol-val');if(el)el.textContent=t.value+'%';
