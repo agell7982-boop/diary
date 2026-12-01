@@ -101,6 +101,43 @@ function load() {
   } catch(e) {}
 }
 
+function rgbArrToHex(arr, fallback) {
+  if (!Array.isArray(arr) || arr.length < 3) return fallback;
+  return '#' + arr.slice(0, 3).map(n => Math.max(0, Math.min(255, Math.round(+n || 0))).toString(16).padStart(2, '0')).join('');
+}
+
+function syncWidgetData() {
+  try {
+    if (typeof window === 'undefined' || !window.Capacitor || !window.Capacitor.Plugins || !window.Capacitor.Plugins.DiaryAlarm) return;
+    const da = window.Capacitor.Plugins.DiaryAlarm;
+    if (typeof da.updateWidget !== 'function') return;
+
+    const td = ymd(new Date());
+    const evs = itemsOn(td).map(i => ({
+      time: fmtTime(i.time),
+      sort: i.time || '99:99',
+      title: i.title || '',
+      done: !!i.done
+    }));
+    (S.reps || []).forEach(r => {
+      if (!repOn(r, td)) return;
+      if (S.skip && S.skip[td + '|' + r.id]) return;
+      evs.push({
+        time: fmtTime(r.time),
+        sort: r.time || '99:99',
+        title: r.title || '',
+        done: !!(S.rdone && S.rdone[td + '|' + r.id])
+      });
+    });
+    evs.sort((a, b) => a.sort.localeCompare(b.sort));
+    const items = evs.map(({ time, title, done }) => ({ time, title, done }));
+
+    const bgColor = rgbArrToHex(S.cfg && S.cfg.bg, '#FAF8F4');
+    const txColor = rgbArrToHex(S.cfg && S.cfg.tx, '#2B2A27');
+    da.updateWidget({ date: td, items, bgColor, txColor }).catch(() => {});
+  } catch (e) {}
+}
+
 function save() {
   try {
     localStorage.setItem(KEY, JSON.stringify(S));
@@ -110,6 +147,7 @@ function save() {
   if (typeof syKick === 'function') syKick();
   if (typeof syncScheduledNotifications === 'function') syncScheduledNotifications();
   if (typeof updateBgKeepAlive === 'function') updateBgKeepAlive();
+  syncWidgetData();
 }
 
 const pad = n => String(n).padStart(2, '0');

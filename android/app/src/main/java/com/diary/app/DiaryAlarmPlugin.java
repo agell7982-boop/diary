@@ -603,4 +603,28 @@ public class DiaryAlarmPlugin extends Plugin {
             emitApkProgress("error", 0, 0, 0, "설치 창 실행 실패: " + e.getMessage());
         }
     }
+
+    @PluginMethod
+    public void updateWidget(PluginCall call) {
+        try {
+            String date = call.getString("date", "");
+            JSArray items = call.getArray("items");
+            String bgColor = call.getString("bgColor", "#FAF8F4");
+            String txColor = call.getString("txColor", "#2B2A27");
+
+            Context ctx = getContext();
+            SharedPreferences prefs = ctx.getSharedPreferences(DiaryWidgetProvider.WIDGET_PREFS, Context.MODE_PRIVATE);
+            prefs.edit()
+                    .putString("date", date != null ? date : "")
+                    .putString("items", items != null ? items.toString() : "[]")
+                    .putString("bgColor", bgColor != null ? bgColor : "#FAF8F4")
+                    .putString("txColor", txColor != null ? txColor : "#2B2A27")
+                    .apply();
+
+            DiaryWidgetProvider.updateAllWidgets(ctx);
+            call.resolve(new JSObject().put("ok", true));
+        } catch (Exception e) {
+            call.resolve(new JSObject().put("ok", false));
+        }
+    }
 }

@@ -217,7 +217,7 @@ async function syPull() {
       if (emptyDoc(r) && !local[ym]) continue;
       const lj = local[ym] ? jst(local[ym]) : null, was = M.last[ym], remoteNew = (r.u || 0) > (M.u[ym] || 0);
       if (was !== undefined && !remoteNew) continue;
-      await applyMonth(ym, r, pho, was === undefined ? !local[ym] : lj !== was);
+      await applyMonth(ym, r, pho, was === undefined ? !!local[ym] : lj !== was);
       changed = true;
       M.last[ym] = jst(mstrip(r));
       M.u[ym] = r.u || 0;

@@ -136,6 +136,7 @@ A.tab=(d, fromBack=false)=>{
 
 // 시작
 load();migGoals();applyCfg();render();wxLoad();syInit();
+if(typeof syncWidgetData==='function') syncWidgetData();
 if(typeof initNativeAlarmListeners==='function') initNativeAlarmListeners();
 if(typeof syncCustomAudioToNativeIfNeeded==='function') syncCustomAudioToNativeIfNeeded();
 if(typeof syncScheduledNotifications==='function') syncScheduledNotifications();
