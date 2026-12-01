@@ -1,7 +1,7 @@
 # 📔 나만의 다이어리 (Diary) 프로젝트 종합 개발 보고서 & 인수인계 문서
 
 > **문서 최종 갱신일**: 2026-12-01  
-> **현재 안정 배포 버전**: **v2.9.1**  
+> **현재 안정 배포 버전**: **v2.9.2**  
 > **프로젝트 로컬 위치**: `E:\Project\diary`  
 > **깃허브 공식 저장소**: `https://github.com/agell7982-boop/diary` (`main` 브랜치)  
 > **스마트폰 APK 원클릭 다운로드**: `https://is.gd/mydiaryapk`  
@@ -261,6 +261,9 @@ diary/
   - 잠금화면 고정 카드가 접히지 않고 설정에서 고른 모서리 모양·색상·투명도가 적용된 커스텀 `RemoteViews` 레이아웃으로 펼쳐져 표시되도록 개선(`diary_lockscreen_card_v2`).
 - **일정별 위젯 표시 ON/OFF**:
   - 일반 일정 등록/수정 시트(`drawSheet`) 및 반복 일정 시트(`drawRep`)에 `[📱 위젯·잠금화면에 표시]` 토글을 추가하여, 위젯/잠금화면에 띄우고 싶은 일정만 선별 표시 가능.
+
+### ㉘ v2.9.2 잠금화면 위젯 커스텀 뷰 충돌 제거 (기본 펼침 개선)
+- `DiaryWidgetProvider.java`에서 `setStyle(bigStyle)`이 `setCustomContentView`를 덮어쓰던 문제를 제거하고, 기본 높이용 `lockscreen_diary_compact.xml` (최대 3줄) 및 확장용 `lockscreen_diary.xml` (최대 6줄)을 연결해 잠금화면에서도 설정한 모양·색상 그대로 일정이 펼쳐져 보이도록 수정.
 
 ---
 

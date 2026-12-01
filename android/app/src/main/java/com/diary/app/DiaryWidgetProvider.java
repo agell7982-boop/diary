@@ -227,36 +227,50 @@ public class DiaryWidgetProvider extends AppWidgetProvider {
                 title += " (" + ddayStr + ")";
             }
 
-            StringBuilder bodyBuilder = new StringBuilder();
+            StringBuilder compactBody = new StringBuilder();
+            StringBuilder bigBody = new StringBuilder();
             if (lines.isEmpty()) {
-                bodyBuilder.append("오늘 등록된 일정이 없어요 🌿");
+                compactBody.append("오늘 등록된 일정이 없어요 🌿");
+                bigBody.append("오늘 등록된 일정이 없어요 🌿");
             } else {
-                int max = Math.min(6, lines.size());
-                for (int i = 0; i < max; i++) {
-                    if (bodyBuilder.length() > 0) bodyBuilder.append("\n");
-                    bodyBuilder.append(lines.get(i));
+                int cMax = Math.min(3, lines.size());
+                for (int i = 0; i < cMax; i++) {
+                    if (compactBody.length() > 0) compactBody.append("\n");
+                    compactBody.append(lines.get(i));
                 }
-                if (lines.size() > max) {
-                    bodyBuilder.append("\n외 ").append(lines.size() - max).append("건 더 있어요");
+                int bMax = Math.min(6, lines.size());
+                for (int i = 0; i < bMax; i++) {
+                    if (bigBody.length() > 0) bigBody.append("\n");
+                    bigBody.append(lines.get(i));
+                }
+                if (lines.size() > bMax) {
+                    bigBody.append("\n외 ").append(lines.size() - bMax).append("건 더 있어요");
                 }
             }
 
-            RemoteViews rv = new RemoteViews(context.getPackageName(), R.layout.lockscreen_diary);
-            try {
-                rv.setImageViewBitmap(R.id.lock_bg, createWidgetBgBitmap(bgColor, txColor, shape, Math.max(alphaPct, 0)));
-            } catch (Exception ignored) {}
-            rv.setTextColor(R.id.lock_date, txColor);
-            rv.setTextColor(R.id.lock_body, txColor);
-            rv.setTextColor(R.id.lock_count, Color.argb(185, Color.red(txColor), Color.green(txColor), Color.blue(txColor)));
-            rv.setTextViewText(R.id.lock_date, headerStr);
-            if (ddayStr != null && !ddayStr.isEmpty()) {
-                rv.setTextViewText(R.id.lock_dday, ddayStr);
-                rv.setViewVisibility(R.id.lock_dday, View.VISIBLE);
-            } else {
-                rv.setViewVisibility(R.id.lock_dday, View.GONE);
+            Bitmap bgBmp = null;
+            try { bgBmp = createWidgetBgBitmap(bgColor, txColor, shape, Math.max(alphaPct, 0)); } catch (Exception ignored) {}
+            int subCol = Color.argb(185, Color.red(txColor), Color.green(txColor), Color.blue(txColor));
+
+            RemoteViews rvCompact = new RemoteViews(context.getPackageName(), R.layout.lockscreen_diary_compact);
+            RemoteViews rvBig = new RemoteViews(context.getPackageName(), R.layout.lockscreen_diary);
+            RemoteViews[] rvs = new RemoteViews[]{rvCompact, rvBig};
+            for (int idx = 0; idx < rvs.length; idx++) {
+                RemoteViews rv = rvs[idx];
+                if (bgBmp != null) rv.setImageViewBitmap(R.id.lock_bg, bgBmp);
+                rv.setTextColor(R.id.lock_date, txColor);
+                rv.setTextColor(R.id.lock_body, txColor);
+                rv.setTextColor(R.id.lock_count, subCol);
+                rv.setTextViewText(R.id.lock_date, headerStr);
+                if (ddayStr != null && !ddayStr.isEmpty()) {
+                    rv.setTextViewText(R.id.lock_dday, ddayStr);
+                    rv.setViewVisibility(R.id.lock_dday, View.VISIBLE);
+                } else {
+                    rv.setViewVisibility(R.id.lock_dday, View.GONE);
+                }
+                rv.setTextViewText(R.id.lock_count, lines.isEmpty() ? "" : lines.size() + "건");
+                rv.setTextViewText(R.id.lock_body, idx == 0 ? compactBody.toString() : bigBody.toString());
             }
-            rv.setTextViewText(R.id.lock_count, lines.isEmpty() ? "" : lines.size() + "건");
-            rv.setTextViewText(R.id.lock_body, bodyBuilder.toString());
 
             Intent intent = new Intent(context, MainActivity.class);
             intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -271,17 +285,12 @@ public class DiaryWidgetProvider extends AppWidgetProvider {
                     ? context.getApplicationInfo().icon
                     : android.R.drawable.ic_menu_today;
 
-            NotificationCompat.BigTextStyle bigStyle = new NotificationCompat.BigTextStyle()
-                    .setBigContentTitle(title)
-                    .bigText(bodyBuilder.toString());
-
             Notification noti = new NotificationCompat.Builder(context, LOCKSCREEN_CHANNEL_ID)
                     .setSmallIcon(iconRes)
                     .setContentTitle(title)
-                    .setContentText(bodyBuilder.toString())
-                    .setStyle(bigStyle)
-                    .setCustomContentView(rv)
-                    .setCustomBigContentView(rv)
+                    .setContentText(bigBody.toString())
+                    .setCustomContentView(rvCompact)
+                    .setCustomBigContentView(rvBig)
                     .setOngoing(true)
                     .setOnlyAlertOnce(true)
                     .setSilent(true)

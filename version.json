@@ -1,7 +1,7 @@
 {
-  "version": "2.9.1",
+  "version": "2.9.2",
   "buildDate": "2026-12-01",
-  "releaseNotes": "1) 잠금화면 위젯이 접히지 않고 설정한 모양·색상 그대로 펼쳐진 카드 모양으로 표시되도록 개선 2) 일정 및 반복 일정 등록/수정 시 [📱 위젯·잠금화면에 표시] 개별 ON/OFF 설정 추가",
+  "releaseNotes": "잠금화면 위젯 카드에서 커스텀 레이아웃을 가리던 스타일 충돌을 제거하고 기본 상태에서도 일정 3줄이 바로 펼쳐진 모양으로 보이도록 개선",
   "apkUrl": "https://github.com/agell7982-boop/diary/raw/main/diary-debug.apk",
   "apkShortUrl": "https://is.gd/mydiaryapk"
 }
