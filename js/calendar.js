@@ -41,7 +41,7 @@ function monthHTML(){
         subTag = `<span class="sub-lbl lu">${esc(lu.text)}</span>`;
       }
     }
-    h += `<button class="mc${k===td?' mt':''}${isRed(k)?' mh':isSat(k)?' mb':''}${k===sel?' ms':''}" data-a="mp" data-d="${k}" aria-label="${k}">${gd[k]?'<span class="gf" aria-label="목표 달성">🚩</span>':''}<b>${d}${hasD ? '<span class="cal-diary-icon" title="일기 작성됨">📝</span>' : ''}${hasDday ? '<span class="cal-diary-icon" title="디데이">⏳</span>' : ''}</b>${subTag}<span class="dt">${dotsFor(k)}</span><span class="mo">${S.moods[k]||''}</span></button>`;
+    h += `<button class="mc${k===td?' mt':''}${isRed(k)?' mh':isSat(k)?' mb':''}${k===sel?' ms':''}" data-a="mp" data-d="${k}" aria-label="${k}">${gd[k]?`<span class="gf" aria-label="목표 달성">${typeof ICO!=='undefined'?ICO.flag:'🚩'}</span>`:''}<b>${d}${hasD ? `<span class="cal-diary-icon" title="일기 작성됨">${typeof ICO!=='undefined'?ICO.noteSm:''}</span>` : ''}${hasDday ? `<span class="cal-diary-icon" title="디데이">${typeof ICO!=='undefined'?ICO.ddaySm:''}</span>` : ''}</b>${subTag}<span class="dt">${dotsFor(k)}</span><span class="mo">${S.moods[k]||''}</span></button>`;
   }
   return h + '</div>';
 }
@@ -50,7 +50,7 @@ function monthDiaryStatHTML(){
   const prefix = cm.y + '-' + pad(cm.m + 1) + '-';
   const cnt = Object.keys(S.diary || {}).filter(k => k.startsWith(prefix) && (typeof hasDiary === 'function' ? hasDiary(k) : false)).length;
   if (!cnt) return '';
-  return `<button type="button" class="cal-month-stat" data-a="calsrch" title="이번 달 작성한 일기">📝 ${cnt}일</button>`;
+  return `<button type="button" class="cal-month-stat" data-a="calsrch" title="이번 달 작성한 일기">${typeof ICO!=='undefined'?ICO.note:''} ${cnt}일</button>`;
 }
 
 function dayPanelHTML(){
@@ -64,13 +64,13 @@ function dayPanelHTML(){
   else if (hn) subText += ' · ' + hn;
   const hasD = typeof hasDiary === 'function' ? hasDiary(sel) : false;
 
-  return `<div class="mp"><div class="hd"><div><p class="mu${isRed(sel)?' hl':isSat(sel)?' bl':''}" style="margin:0">${subText}</p><b style="font-size:18px;font-weight:500">${d.getMonth()+1}월 ${d.getDate()}일</b></div><span class="mu">${wxS(sel)}</span></div><div class="mr"><span class="mu" style="font-size:12px;margin-right:2px;flex:none">기분</span>${MOODS.map(e => `<button type="button" class="mm${S.moods[sel]===e?' on':''}" data-a="mood" data-m="${e}" aria-label="기분 ${e}">${e}</button>`).join('')}</div>${goalDoneHTML()}${listHTML()}<div class="rw" style="gap:8px;margin:10px 0 12px"><button class="ch on" style="flex:1" data-a="new">＋ 일정 추가</button><button class="ch" data-a="gorec">${hasD ? '📖 일기 보기' : '✍️ 일기 쓰기'}</button><button class="ch" data-a="dday_quick" title="이 날 디데이 등록">⏳</button></div></div>`;
+  return `<div class="mp"><div class="hd"><div><p class="mu${isRed(sel)?' hl':isSat(sel)?' bl':''}" style="margin:0">${subText}</p><b style="font-size:18px;font-weight:500">${d.getMonth()+1}월 ${d.getDate()}일</b></div><span class="mu">${wxS(sel)}</span></div><div class="mr"><span class="mu" style="font-size:12px;margin-right:2px;flex:none">기분</span>${MOODS.map(e => `<button type="button" class="mm${S.moods[sel]===e?' on':''}" data-a="mood" data-m="${e}" aria-label="기분 ${e}">${e}</button>`).join('')}</div>${goalDoneHTML()}${listHTML()}<div class="rw" style="gap:8px;margin:10px 0 12px"><button class="ch on" style="flex:1" data-a="new">＋ 일정 추가</button><button class="ch" style="display:inline-flex;align-items:center;gap:5px" data-a="gorec">${typeof ICO!=='undefined'?ICO.note:''} ${hasD ? '일기 보기' : '일기 쓰기'}</button><button class="ch" style="display:inline-flex;align-items:center;justify-content:center;padding:0 12px" data-a="dday_quick" title="이 날 디데이 등록">${typeof ICO!=='undefined'?ICO.dday:'D'}</button></div></div>`;
 }
 
 function calHTML(){
   const t = new Date(), cur = cm.y === t.getFullYear() && cm.m === t.getMonth();
   const nd = typeof nearestDday === 'function' ? nearestDday() : null;
-  return `<div id="ls" class="cal-ls"><div class="hd" style="margin-top:16px;flex:none"><div style="min-width:0;flex:1"><p class="mu" style="margin:0">${cm.y}년</p><div class="rw" style="align-items:center;gap:6px;margin:0;flex-wrap:wrap"><h1 style="margin:0">${cm.m+1}월</h1>${goalSumHTML()}<button type="button" class="cal-month-stat" data-a="dday_open" title="디데이 관리">⏳ ${nd ? esc(nd.title) + ' ' + nd.label : '디데이'}</button>${monthDiaryStatHTML()}</div></div><div style="display:flex;align-items:center;flex:none;white-space:nowrap">${cur?'':'<button class="tx" data-a="mtoday">오늘</button>'}<button class="nv" data-a="calsrch" aria-label="기록 검색" title="일기·일정 검색" style="font-size:17px">🔍</button><button class="nv" data-a="mm" data-n="-1" aria-label="지난달">‹</button><button class="nv" data-a="mm" data-n="1" aria-label="다음달">›</button></div></div>${monthHTML()}</div>`;
+  return `<div id="ls" class="cal-ls"><div class="hd" style="margin-top:14px;flex:none"><div style="min-width:0;flex:1"><p class="mu" style="margin:0">${cm.y}년</p><h1 style="margin:0">${cm.m+1}월</h1></div><div style="display:flex;align-items:center;flex:none;white-space:nowrap">${cur?'':'<button class="tx" data-a="mtoday">오늘</button>'}<button class="nv" data-a="calsrch" aria-label="기록 검색" title="일기·일정 검색">${typeof ICO!=='undefined'?ICO.search:'🔍'}</button><button class="nv" data-a="mm" data-n="-1" aria-label="지난달">${typeof ICO!=='undefined'?ICO.chevL:'‹'}</button><button class="nv" data-a="mm" data-n="1" aria-label="다음달">${typeof ICO!=='undefined'?ICO.chevR:'›'}</button></div></div><div class="cal-subbar">${goalSumHTML()}<button type="button" class="cal-month-stat" data-a="dday_open" title="디데이 관리">${typeof ICO!=='undefined'?ICO.dday:''} ${nd ? esc(nd.title) + ' ' + nd.label : '디데이'}</button>${monthDiaryStatHTML()}</div>${monthHTML()}</div>`;
 }
 
 /* 2. 월간 목표 */
@@ -469,8 +469,8 @@ function searchTabsAndBodyHTML(){
   const curPerLabel = (periods.find(p => p[0] === SRCH_PER) || periods[0])[1];
   const periodHtml = `
     <div class="srch-periods">
-      <button type="button" class="ch${SRCH_PER!=='all'?' on':''}" data-a="srch_pertog">📅 기간: ${curPerLabel} ${SRCH_PER_OPEN?'▲':'▼'}</button>
-      <button type="button" class="ch${SRCH_PHOTO?' on':''}" data-a="srch_pho" title="사진이 첨부된 일기만 보기">📷 사진만</button>
+      <button type="button" class="ch${SRCH_PER!=='all'?' on':''}" data-a="srch_pertog" style="display:inline-flex;align-items:center;gap:4px">${typeof ICO!=='undefined'?ICO.dday:''} 기간: ${curPerLabel} ${SRCH_PER_OPEN?(typeof ICO!=='undefined'?ICO.chevU:'▲'):(typeof ICO!=='undefined'?ICO.chevD:'▼')}</button>
+      <button type="button" class="ch${SRCH_PHOTO?' on':''}" data-a="srch_pho" style="display:inline-flex;align-items:center;gap:4px" title="사진이 첨부된 일기만 보기">${typeof ICO!=='undefined'?ICO.camera:''} 사진만</button>
     </div>
     ${SRCH_PER_OPEN ? `
       <div class="srch-periods" style="background:var(--bg);border:1px solid var(--bd);border-radius:12px;padding:8px">
@@ -489,8 +489,8 @@ function searchTabsAndBodyHTML(){
   const tabsHtml = periodHtml + `
     <div class="srch-tabs">
       <button type="button" class="ch${SRCH_TAB==='all'?' on':''}" data-a="srch_tab" data-t="all">전체 (${(isLocked ? 0 : diaries.length) + items.length})</button>
-      <button type="button" class="ch${SRCH_TAB==='diary'?' on':''}" data-a="srch_tab" data-t="diary">📖 일기 (${isLocked ? '🔒' : diaries.length})</button>
-      <button type="button" class="ch${SRCH_TAB==='item'?' on':''}" data-a="srch_tab" data-t="item">📅 일정 (${items.length})</button>
+      <button type="button" class="ch${SRCH_TAB==='diary'?' on':''}" data-a="srch_tab" data-t="diary">일기 (${isLocked ? '잠금' : diaries.length})</button>
+      <button type="button" class="ch${SRCH_TAB==='item'?' on':''}" data-a="srch_tab" data-t="item">일정 (${items.length})</button>
     </div>
   `;
 
@@ -611,7 +611,7 @@ function drawSearch(){
           <button type="button" class="ch" data-a="srch_close" style="min-height:36px;padding:0 12px;font-size:13px">닫기</button>
         </div>
         <div class="srch-bar">
-          <span style="font-size:15px;opacity:.6">🔍</span>
+          <span style="display:inline-flex;opacity:.6;color:var(--mu)">${typeof ICO!=='undefined'?ICO.search:'🔍'}</span>
           <input id="srch-in" type="search" value="${esc(SRCH_Q)}" placeholder="제목, 일기 내용, 일정 키워드를 입력하세요" aria-label="검색어 입력" autocomplete="off">
           <button type="button" id="srch-clear-btn" class="tx" data-a="srch_clear" style="display:${SRCH_Q?'inline-flex':'none'};align-items:center;min-height:34px;font-size:12px">지우기</button>
         </div>

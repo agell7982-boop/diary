@@ -1,8 +1,8 @@
 /* js/app.js - 앱 초기화, 라우팅, 액션 디스패처 및 서비스 워커 */
 /* app.js: 하단 메뉴, 화면 그리기 (스크롤 위치 자동 복원) */
-const TABS=['일정','달력','기록','설정'],NEXT={'달력':'한 달 달력은 2단계에서 만들어요.','기록':'기록 화면은 3단계에서 만들어요.','설정':'설정 화면은 5단계에서 만들어요.'};let tab='일정';
+const TABS=['일정','달력','기록','설정'],TAB_ICOS={일정:'tab_today',달력:'tab_cal',기록:'tab_diary',설정:'tab_set'},NEXT={'달력':'한 달 달력은 2단계에서 만들어요.','기록':'기록 화면은 3단계에서 만들어요.','설정':'설정 화면은 5단계에서 만들어요.'};let tab='일정';
 const app=document.getElementById('app');
-function tabsHTML(){return `<nav class="tb" aria-label="메뉴">${TABS.map(t=>`<button class="${t===tab?'a':''}" data-a="tab" data-t="${t}">${t}</button>`).join('')}</nav>`}
+function tabsHTML(){return `<nav class="tb" aria-label="메뉴">${TABS.map(t=>`<button class="${t===tab?'a':''}" data-a="tab" data-t="${t}">${typeof ICO!=='undefined'&&ICO[TAB_ICOS[t]]?ICO[TAB_ICOS[t]]:''}<span>${t}</span></button>`).join('')}</nav>`}
 
 function render(){
   // 리렌더링 전 스크롤 위치 기억

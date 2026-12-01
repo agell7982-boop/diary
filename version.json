@@ -1,7 +1,7 @@
 {
-  "version": "2.9.3",
+  "version": "3.0.0",
   "buildDate": "2026-12-01",
-  "releaseNotes": "잠금화면 알림 및 위젯 커스텀 기능을 제거하고 깔끔한 디데이(D-Day) + 바탕화면 홈 위젯 기준(v2.8.2)으로 완전 원복 (상단 고정 알림 자동 정리 포함)",
+  "releaseNotes": "v3.0.0 감성 미니멀 리디자인: 1) 알록달록한 이모지 UI 버튼들을 단색 선형 SVG 아이콘으로 통일 2) 하단 탭 바에 깔끔한 SVG 아이콘 + 라벨 배치 3) 달력 상단 헤더/서브 바 분리로 정보 과밀 해소 및 여백 확보",
   "apkUrl": "https://github.com/agell7982-boop/diary/raw/main/diary-debug.apk",
   "apkShortUrl": "https://is.gd/mydiaryapk"
 }

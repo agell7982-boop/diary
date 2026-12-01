@@ -9,7 +9,7 @@ function hasDiary(k){
 
 function lockHTML(){
   const has=!!S.cfg.pw;
-  return `<div class="hd"><h1>기록</h1></div><div class="lk"><p class="mu">${has?'비밀번호를 입력하면 열려요.':'처음이에요. 비밀번호를 정해 주세요. 일기는 기본적으로 잠겨요.'}</p><input id="pw" class="in" type="password" placeholder="비밀번호" autocomplete="off" aria-label="비밀번호">${has?'':'<input id="pw2" class="in" type="password" placeholder="한 번 더" autocomplete="off" aria-label="비밀번호 확인">'}<p class="mu" id="pwm" style="margin:0 0 8px"></p><button class="ch on" data-a="unlock">${has?'열기':'정하고 열기'}</button>${has?`<button class="ch" style="margin-top:14px;font-size:12px;border:none;background:none;color:var(--mu);text-decoration:underline;cursor:pointer" data-a="pwlost">비밀번호를 분실하셨나요?</button>`:''}</div><div id="ls"></div>`;
+  return `<div class="hd"><h1>기록</h1></div><div class="lk"><div style="color:var(--ac);margin-bottom:10px;opacity:.85">${typeof ICO!=='undefined'?ICO.lockLg:''}</div><p class="mu">${has?'비밀번호를 입력하면 열려요.':'처음이에요. 비밀번호를 정해 주세요. 일기는 기본적으로 잠겨요.'}</p><input id="pw" class="in" type="password" placeholder="비밀번호" autocomplete="off" aria-label="비밀번호">${has?'':'<input id="pw2" class="in" type="password" placeholder="한 번 더" autocomplete="off" aria-label="비밀번호 확인">'}<p class="mu" id="pwm" style="margin:0 0 8px"></p><button class="ch on" data-a="unlock">${has?'열기':'정하고 열기'}</button>${has?`<button class="ch" style="margin-top:14px;font-size:12px;border:none;background:none;color:var(--mu);text-decoration:underline;cursor:pointer" data-a="pwlost">비밀번호를 분실하셨나요?</button>`:''}</div><div id="ls"></div>`;
 }
 
 const phHTML=(a,canDelete=true)=>a&&a.length?`
@@ -204,7 +204,7 @@ function recHTML(){
   if(curWx)dateMeta+=' · '+esc(curWx);
   else if(wxT(sel))dateMeta+=wxT(sel);
 
-  return `<div class="hd"><div><p class="mu${isRed(sel)?' hl':isSat(sel)?' bl':''}" style="margin:0">${dateMeta}</p><h1>${d.getMonth()+1}월 ${d.getDate()}일</h1></div><div><button class="nv" data-a="rd" data-n="-1" aria-label="전날">‹</button><button class="nv" data-a="rd" data-n="1" aria-label="다음날">›</button></div></div><div id="ls">`
+  return `<div class="hd"><div><p class="mu${isRed(sel)?' hl':isSat(sel)?' bl':''}" style="margin:0">${dateMeta}</p><h1>${d.getMonth()+1}월 ${d.getDate()}일</h1></div><div style="display:flex;align-items:center"><button class="nv" data-a="rd" data-n="-1" aria-label="전날">${typeof ICO!=='undefined'?ICO.chevL:'‹'}</button><button class="nv" data-a="rd" data-n="1" aria-label="다음날">${typeof ICO!=='undefined'?ICO.chevR:'›'}</button></div></div><div id="ls">`
     + (it.length ? it.map(i=>{
         const o=OPEN.has(i.id);
         return `<div class="rc"><div class="r" style="border:0"><button class="ck${i.done?' dn':''}" role="checkbox" aria-checked="${i.done}" aria-label="완료 표시" data-a="done" data-id="${i.id}"></button><button class="rb" data-a="ropen" data-id="${i.id}" aria-expanded="${o}"><span class="mu tm">${fmtTime(i.time)}</span><span class="ti${i.done?' dd':''}">${esc(i.title)}</span><span class="mu">${o?'접기':'자세히'}</span></button></div>${o?`<textarea class="in rt" data-id="${i.id}" rows="4" placeholder="이 일정에 대해 자세히 적어요" aria-label="자세히">${esc(i.detail||'')}</textarea><button class="rd" data-a="rm" data-id="${i.id}">일정 삭제</button>`:''}</div>`;
@@ -220,14 +220,14 @@ function recHTML(){
         ${phHTML(dy.photos, false)}
         <div style="display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:10px;border-top:1px solid var(--bd)">
           <button class="tx mu" style="font-size:12px;color:var(--no)" data-a="dydel" data-d="${sel}">일기 삭제</button>
-          <button class="ch on" data-a="dyedit">✏️ 수정하기</button>
+          <button class="ch on" style="display:inline-flex;align-items:center;gap:5px" data-a="dyedit">${typeof ICO!=='undefined'?ICO.edit:''} 수정하기</button>
         </div>
       </div>
     ` : `
       <!-- 작성 및 수정 모드 -->
       <div class="rc" style="background:var(--sf);border:1px solid var(--bd);border-radius:18px;padding:16px;margin:10px 0 16px">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-          <b style="font-size:15px;color:var(--tx)">📝 ${d.getMonth()+1}월 ${d.getDate()}일 일기 ${isSaved ? '수정하기' : '쓰기'}</b>
+          <b style="font-size:15px;color:var(--tx);display:inline-flex;align-items:center;gap:5px">${typeof ICO!=='undefined'?ICO.note:''} ${d.getMonth()+1}월 ${d.getDate()}일 일기 ${isSaved ? '수정하기' : '쓰기'}</b>
           <span class="mu" style="font-size:12px">${WD[d.getDay()]}요일</span>
         </div>
         <!-- 날씨 선택 및 저장 UI -->
@@ -244,14 +244,14 @@ function recHTML(){
         <textarea id="dy-b" class="in rt" data-day="1" rows="7" placeholder="오늘 하루 어떤 일이 있었나요? 자유롭게 적어보세요 🌿" aria-label="일기">${esc(dy.text||'')}</textarea>
         ${phHTML(dy.photos, true)}
         <div class="rw" style="gap:8px;margin-top:10px">
-          <button class="ch" data-a="pho">📷 사진 추가 (${(dy.photos||[]).length}/5)</button>
-          ${isSaved ? `<button class="ch" data-a="dycancel">수정 취소</button>` : ''}
-          <button class="ch pr" style="flex:1" data-a="dysave">💾 일기 저장 / 확인</button>
+          <button class="ch" style="display:inline-flex;align-items:center;gap:5px" data-a="pho">${typeof ICO!=='undefined'?ICO.camera:''} 사진 (${(dy.photos||[]).length}/5)</button>
+          ${isSaved ? `<button class="ch" data-a="dycancel">취소</button>` : ''}
+          <button class="ch pr" style="flex:1;display:inline-flex;align-items:center;justify-content:center;gap:5px" data-a="dysave">${typeof ICO!=='undefined'?ICO.check:''} 저장</button>
         </div>
       </div>
     `)
     + diaryListHTML()
-    + `<button class="ch" style="margin:16px 0 28px;width:100%" data-a="relock">🔒 일기장 지금 잠그기</button></div>`;
+    + `<button class="ch" style="margin:16px 0 28px;width:100%;display:inline-flex;align-items:center;justify-content:center;gap:6px" data-a="relock">${typeof ICO!=='undefined'?ICO.lock:''} 일기장 잠그기</button></div>`;
 }
 
 A.unlock=async()=>{

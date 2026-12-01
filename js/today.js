@@ -26,14 +26,14 @@ function headHTML(){
   if (wx) subText += wx;
   const nd = typeof nearestDday === 'function' ? nearestDday() : null;
 
-  return `<div class="hd"><div><p class="mu${isRed(sel)?' hl':isSat(sel)?' bl':''}" style="margin:0">${subText}</p><div class="rw" style="align-items:center;gap:8px;margin:0;flex-wrap:wrap"><h1 style="margin:0">${d.getMonth()+1}월 ${d.getDate()}일</h1>${nd?`<button type="button" class="dday-pill" data-a="dday_open">⏳ ${esc(nd.title)} ${nd.label}</button>`:''}</div></div><div>${home?'':'<button class="tx" data-a="today">오늘</button>'}<button class="nv" data-a="wk" data-n="-1" aria-label="지난주">‹</button><button class="nv" data-a="wk" data-n="1" aria-label="다음주">›</button></div></div>`;
+  return `<div class="hd"><div><p class="mu${isRed(sel)?' hl':isSat(sel)?' bl':''}" style="margin:0">${subText}</p><div class="rw" style="align-items:center;gap:8px;margin:0;flex-wrap:wrap"><h1 style="margin:0">${d.getMonth()+1}월 ${d.getDate()}일</h1>${nd?`<button type="button" class="dday-pill" data-a="dday_open">${typeof ICO!=='undefined'?ICO.dday:''} ${esc(nd.title)} ${nd.label}</button>`:''}</div></div><div style="display:flex;align-items:center">${home?'':'<button class="tx" data-a="today">오늘</button>'}<button class="nv" data-a="wk" data-n="-1" aria-label="지난주">${typeof ICO!=='undefined'?ICO.chevL:'‹'}</button><button class="nv" data-a="wk" data-n="1" aria-label="다음주">${typeof ICO!=='undefined'?ICO.chevR:'›'}</button></div></div>`;
 }
 
 function weekHTML(){
   const td = ymd(new Date());
   return `<div class="wk">${weekDays().map((k, i) => {
     const hasD = typeof hasDiary === 'function' ? hasDiary(k) : (S.diary && S.diary[k] && ((S.diary[k].title && S.diary[k].title.trim()) || (S.diary[k].text && S.diary[k].text.trim()) || (S.diary[k].photos && S.diary[k].photos.length > 0)));
-    return `<button class="d${k===sel?' a':''}${k===td?' t':''}${isRed(k)?' h':!isRed(k)&&isSat(k)?' b':''}" data-a="pick" data-d="${k}" aria-label="${k}"><span class="mu${i===0?' hl':i===6?' bl':''}">${'일월화수목금토'[i]}</span><b>${+k.slice(8)}${hasD ? '<span class="cal-diary-icon">📝</span>' : ''}</b><span class="dt">${dotsFor(k)}</span></button>`;
+    return `<button class="d${k===sel?' a':''}${k===td?' t':''}${isRed(k)?' h':!isRed(k)&&isSat(k)?' b':''}" data-a="pick" data-d="${k}" aria-label="${k}"><span class="mu${i===0?' hl':i===6?' bl':''}">${'일월화수목금토'[i]}</span><b>${+k.slice(8)}${hasD ? `<span class="cal-diary-icon">${typeof ICO!=='undefined'?ICO.noteSm:''}</span>` : ''}</b><span class="dt">${dotsFor(k)}</span></button>`;
   }).join('')}</div>`;
 }
 
@@ -47,7 +47,7 @@ function listHTML(){ return itemsListHTML() + repListHTML(); }
 function itemsListHTML(){
   const it = itemsOn(sel);
   if (!it.length) return '<p class="mu" style="margin:' + (tab === '일정' ? '24px 0 0' : '8px 0 4px') + '">' + (tab === '일정' ? '이 날은 비어 있어요. 아래에 적어 보세요.' : '등록된 일정이 없어요.') + '</p>';
-  return it.map(i => `<div class="r"><button class="ck${i.done?' dn':''}" role="checkbox" aria-checked="${i.done}" aria-label="완료 표시" data-a="done" data-id="${i.id}"></button><button class="rb" data-a="open" data-id="${i.id}"><span class="mu tm">${fmtTime(i.time)}</span><span class="ti${i.done?' dd':''}">${esc(i.title)}</span><span class="mu">${i.detail?'메모 ':''}${i.alarm!==null?'⏰ ':''}</span></button><button class="rd" data-a="rm" data-id="${i.id}" aria-label="삭제">삭제</button></div>`).join('');
+  return it.map(i => `<div class="r"><button class="ck${i.done?' dn':''}" role="checkbox" aria-checked="${i.done}" aria-label="완료 표시" data-a="done" data-id="${i.id}"></button><button class="rb" data-a="open" data-id="${i.id}"><span class="mu tm">${fmtTime(i.time)}</span><span class="ti${i.done?' dd':''}">${esc(i.title)}</span><span class="mu" style="display:inline-flex;align-items:center;gap:4px">${i.detail?'메모 ':''}${i.alarm!==null?(typeof ICO!=='undefined'?ICO.alarm:'⏰'):''}</span></button><button class="rd" data-a="rm" data-id="${i.id}" aria-label="삭제">삭제</button></div>`).join('');
 }
 
 A.done = d => { const i = S.items.find(x => x.id === d.id); updItem(d.id, { done: !i.done }); render(); };
