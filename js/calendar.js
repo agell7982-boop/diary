@@ -196,11 +196,12 @@ function drawRep(){
     + `<div class="rw" style="margin-bottom:6px"><button type="button" class="ch${R.kind==='wd'?' on':''}" data-a="rkind" data-v="wd">요일마다</button><button type="button" class="ch${R.kind==='every'?' on':''}" data-a="rkind" data-v="every">며칠마다</button></div>`
     + (R.kind === 'wd' ? `<div class="rw" style="flex-wrap:wrap;gap:6px;margin:8px 0 12px">${[0,1,2,3,4,5,6].map(i => `<button type="button" class="ch${(R.days||[]).map(Number).includes(i)?' on':''}" data-a="rday" data-d="${i}" style="min-width:38px;padding:0 10px">${WD[i]}</button>`).join('')}</div>` : `<label class="mu" for="r-n">몇 일에 한 번</label><input id="r-n" class="in" type="number" min="1" max="365" value="${R.every}">`)
     + `<label class="mu" for="r-s">시작일</label><input id="r-s" class="in" type="date" value="${R.start}"><label class="mu" for="r-d">자세히 쓰기 (선택)</label><textarea id="r-d" class="in" rows="3" placeholder="메모할 내용이 있다면 적어보세요">${esc(R.detail||'')}</textarea>`
+    + `<div class="rw" style="align-items:center;justify-content:space-between;margin:8px 0 4px;padding:8px 12px;background:var(--bg);border:1px solid var(--bd);border-radius:12px"><span style="font-size:13px">📱 위젯·잠금화면에 표시</span><button type="button" class="ch${R.widget!==false?' on':''}" data-a="rwgtog" style="min-height:32px;font-size:12px;padding:0 12px">${R.widget!==false?'표시함':'숨김'}</button></div>`
     + `<div class="rw" style="margin-top:14px;align-items:center"><button type="button" class="ch" data-a="rback">목록</button>${R.id ? `<button type="button" class="ch" style="color:var(--no);border-color:color-mix(in srgb,var(--no) 40%,var(--bd))" data-a="rdelcur" data-id="${R.id}">반복 삭제</button>` : ''}<button type="button" class="ch on" style="margin-left:auto" data-a="rsave">저장</button></div>`) + `</div></div>`;
 }
 
 A.rp = () => { R = { mode: 'list' }; drawRep(); };
-A.rnew = () => { R = { mode: 'edit', id: null, title: '', time: null, alarm: null, kind: 'wd', days: [0, 1, 2, 3, 4, 5, 6], every: 2, start: ymd(new Date()), detail: '', msg: '' }; drawRep(); };
+A.rnew = () => { R = { mode: 'edit', id: null, title: '', time: null, alarm: null, kind: 'wd', days: [0, 1, 2, 3, 4, 5, 6], every: 2, start: ymd(new Date()), detail: '', widget: true, msg: '' }; drawRep(); };
 A.redit = d => {
   const r = S.reps.find(x => String(x.id) === String(d.id));
   if (!r) return;
@@ -215,6 +216,7 @@ A.redit = d => {
     every: r.every || 2,
     start: r.start || ymd(new Date()),
     detail: r.detail || '',
+    widget: r.widget !== false,
     msg: ''
   };
   drawRep();
@@ -287,6 +289,15 @@ A.rday = d => {
     drawRep();
   }
 };
+A.rwgtog = () => {
+  if (!R) return;
+  R.widget = !(R.widget !== false);
+  const btn = SH ? SH.querySelector('[data-a="rwgtog"]') : null;
+  if (btn) {
+    btn.classList.toggle('on', R.widget);
+    btn.textContent = R.widget ? '표시함' : '숨김';
+  }
+};
 A.rback = () => { R = { mode: 'list' }; drawRep(); };
 A.rtg = d => { const k = sel + '|' + d.id; S.rdone[k] ? delete S.rdone[k] : S.rdone[k] = 1; save(); render(); };
 A.rsave = () => {
@@ -312,7 +323,7 @@ A.rsave = () => {
     if (typeof requestAlarmPermission === 'function') requestAlarmPermission();
     else if ("Notification" in window && Notification.permission === 'default') Notification.requestPermission();
   }
-  const o = { title: R.title.trim(), time: R.time, alarm: R.alarm, kind: R.kind, days: [...(R.days||[])].map(Number).sort((a,b)=>a-b), every: R.every, start: R.start, detail: R.detail };
+  const o = { title: R.title.trim(), time: R.time, alarm: R.alarm, kind: R.kind, days: [...(R.days||[])].map(Number).sort((a,b)=>a-b), every: R.every, start: R.start, detail: R.detail, widget: R.widget !== false };
   if (R.id) {
     const existing = S.reps.find(x => String(x.id) === String(R.id));
     if (existing) Object.assign(existing, o);

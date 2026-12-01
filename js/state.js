@@ -119,13 +119,14 @@ function syncWidgetData() {
     if (typeof da.updateWidget !== 'function') return;
 
     const td = ymd(new Date());
-    const evs = itemsOn(td).map(i => ({
+    const evs = itemsOn(td).filter(i => i.widget !== false).map(i => ({
       time: fmtTime(i.time),
       sort: i.time || '99:99',
       title: i.title || '',
       done: !!i.done
     }));
     (S.reps || []).forEach(r => {
+      if (r.widget === false) return;
       if (!repOn(r, td)) return;
       if (S.skip && S.skip[td + '|' + r.id]) return;
       evs.push({

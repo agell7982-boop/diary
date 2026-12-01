@@ -1,7 +1,7 @@
 {
-  "version": "2.9.0",
+  "version": "2.9.1",
   "buildDate": "2026-12-01",
-  "releaseNotes": "1) 잠금화면 오늘 일정 항상 표시 기능 추가 (폰이 잠겨 있어도 잠금화면·상단바에 오늘 일정과 디데이 무음 카드 표시) 2) [설정 > 위젯 & 잠금화면 설정] 신설 — 위젯 모서리 모양(직각 네모 기본/약간 둥금/둥금), 투명도(0~100%), 전용 배경색·글자색 실시간 커스터마이징 지원",
+  "releaseNotes": "1) 잠금화면 위젯이 접히지 않고 설정한 모양·색상 그대로 펼쳐진 카드 모양으로 표시되도록 개선 2) 일정 및 반복 일정 등록/수정 시 [📱 위젯·잠금화면에 표시] 개별 ON/OFF 설정 추가",
   "apkUrl": "https://github.com/agell7982-boop/diary/raw/main/diary-debug.apk",
   "apkShortUrl": "https://is.gd/mydiaryapk"
 }

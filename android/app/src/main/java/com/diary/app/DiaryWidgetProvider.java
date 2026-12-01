@@ -31,7 +31,7 @@ import java.util.Locale;
 
 public class DiaryWidgetProvider extends AppWidgetProvider {
     public static final String WIDGET_PREFS = "diary_widget_prefs";
-    public static final String LOCKSCREEN_CHANNEL_ID = "diary_lockscreen_card_v1";
+    public static final String LOCKSCREEN_CHANNEL_ID = "diary_lockscreen_card_v2";
     public static final int LOCKSCREEN_NOTI_ID = 77002;
 
     @Override
@@ -195,18 +195,28 @@ public class DiaryWidgetProvider extends AppWidgetProvider {
             }
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                try { nm.deleteNotificationChannel("diary_lockscreen_card_v1"); } catch (Exception ignored) {}
                 NotificationChannel ch = new NotificationChannel(
                         LOCKSCREEN_CHANNEL_ID,
                         "잠금화면 오늘 일정 위젯",
-                        NotificationManager.IMPORTANCE_DEFAULT
+                        NotificationManager.IMPORTANCE_HIGH
                 );
-                ch.setDescription("잠금화면과 상단 알림창에 오늘 일정과 디데이를 무음으로 표시합니다.");
+                ch.setDescription("잠금화면과 상단 알림창에 오늘 일정과 디데이를 펼쳐진 위젯 모양으로 무음 표시합니다.");
                 ch.setSound(null, null);
                 ch.enableVibration(false);
                 ch.setShowBadge(false);
                 ch.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
                 nm.createNotificationChannel(ch);
             }
+
+            String bgHex = prefs.getString("bgColor", "#FAF8F4");
+            String txHex = prefs.getString("txColor", "#2B2A27");
+            String shape = prefs.getString("shape", "square");
+            int alphaPct = prefs.getInt("alpha", 100);
+            int bgColor = Color.parseColor("#FAF8F4");
+            int txColor = Color.parseColor("#2B2A27");
+            try { bgColor = Color.parseColor(bgHex); } catch (Exception ignored) {}
+            try { txColor = Color.parseColor(txHex); } catch (Exception ignored) {}
 
             String headerStr = new SimpleDateFormat("M월 d일 EEEE", Locale.KOREA).format(new Date());
             String ddayStr = prefs.getString("dday", "");
@@ -217,12 +227,36 @@ public class DiaryWidgetProvider extends AppWidgetProvider {
                 title += " (" + ddayStr + ")";
             }
 
-            String summary;
+            StringBuilder bodyBuilder = new StringBuilder();
             if (lines.isEmpty()) {
-                summary = "오늘 등록된 일정이 없어요 🌿";
+                bodyBuilder.append("오늘 등록된 일정이 없어요 🌿");
             } else {
-                summary = lines.get(0) + (lines.size() > 1 ? " 외 " + (lines.size() - 1) + "건" : "");
+                int max = Math.min(6, lines.size());
+                for (int i = 0; i < max; i++) {
+                    if (bodyBuilder.length() > 0) bodyBuilder.append("\n");
+                    bodyBuilder.append(lines.get(i));
+                }
+                if (lines.size() > max) {
+                    bodyBuilder.append("\n외 ").append(lines.size() - max).append("건 더 있어요");
+                }
             }
+
+            RemoteViews rv = new RemoteViews(context.getPackageName(), R.layout.lockscreen_diary);
+            try {
+                rv.setImageViewBitmap(R.id.lock_bg, createWidgetBgBitmap(bgColor, txColor, shape, Math.max(alphaPct, 0)));
+            } catch (Exception ignored) {}
+            rv.setTextColor(R.id.lock_date, txColor);
+            rv.setTextColor(R.id.lock_body, txColor);
+            rv.setTextColor(R.id.lock_count, Color.argb(185, Color.red(txColor), Color.green(txColor), Color.blue(txColor)));
+            rv.setTextViewText(R.id.lock_date, headerStr);
+            if (ddayStr != null && !ddayStr.isEmpty()) {
+                rv.setTextViewText(R.id.lock_dday, ddayStr);
+                rv.setViewVisibility(R.id.lock_dday, View.VISIBLE);
+            } else {
+                rv.setViewVisibility(R.id.lock_dday, View.GONE);
+            }
+            rv.setTextViewText(R.id.lock_count, lines.isEmpty() ? "" : lines.size() + "건");
+            rv.setTextViewText(R.id.lock_body, bodyBuilder.toString());
 
             Intent intent = new Intent(context, MainActivity.class);
             intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
@@ -237,32 +271,23 @@ public class DiaryWidgetProvider extends AppWidgetProvider {
                     ? context.getApplicationInfo().icon
                     : android.R.drawable.ic_menu_today;
 
-            NotificationCompat.InboxStyle inbox = new NotificationCompat.InboxStyle();
-            if (lines.isEmpty()) {
-                inbox.addLine("오늘 등록된 일정이 없어요 🌿");
-            } else {
-                int max = Math.min(6, lines.size());
-                for (int i = 0; i < max; i++) {
-                    inbox.addLine(lines.get(i));
-                }
-                if (lines.size() > max) {
-                    inbox.addLine("외 " + (lines.size() - max) + "건 더 있어요");
-                }
-            }
-            if (ddayStr != null && !ddayStr.isEmpty()) {
-                inbox.setSummaryText(ddayStr);
-            }
+            NotificationCompat.BigTextStyle bigStyle = new NotificationCompat.BigTextStyle()
+                    .setBigContentTitle(title)
+                    .bigText(bodyBuilder.toString());
 
             Notification noti = new NotificationCompat.Builder(context, LOCKSCREEN_CHANNEL_ID)
                     .setSmallIcon(iconRes)
                     .setContentTitle(title)
-                    .setContentText(summary)
-                    .setStyle(inbox)
+                    .setContentText(bodyBuilder.toString())
+                    .setStyle(bigStyle)
+                    .setCustomContentView(rv)
+                    .setCustomBigContentView(rv)
                     .setOngoing(true)
                     .setOnlyAlertOnce(true)
                     .setSilent(true)
                     .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                    .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+                    .setPriority(NotificationCompat.PRIORITY_HIGH)
+                    .setCategory(NotificationCompat.CATEGORY_EVENT)
                     .setContentIntent(pi)
                     .build();
 

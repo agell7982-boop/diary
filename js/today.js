@@ -92,6 +92,7 @@ function openSheet(id, mode){
     detail: i ? (i.detail || '') : '',
     time: i ? i.time : DR.time,
     alarm: i ? i.alarm : DR.alarm,
+    widget: i ? (i.widget !== false) : true,
     msg: ''
   };
   try {
@@ -306,6 +307,7 @@ function drawSheet(){
     + `<div class="rw" style="margin-bottom:8px"><button class="ch" data-a="fmt">${S.fmt12?'오전·오후 표기':'24시간 표기'}</button></div>`
     + `<label class="mu" for="q-l">알람</label><select id="q-l" class="in"${T.time?'':' disabled'}>${ALARMS.map(([v, l]) => `<option value="${v===null?'':v}"${T.alarm===v?' selected':''}>${l}</option>`).join('')}</select>`
     + `<p class="mu" style="margin:4px 0 8px">설정한 시간에 소리와 알림창으로 알려드려요.</p>`
+    + `<div class="rw" style="align-items:center;justify-content:space-between;margin:6px 0 10px;padding:8px 12px;background:var(--bg);border:1px solid var(--bd);border-radius:12px"><span style="font-size:13px">📱 위젯·잠금화면에 표시</span><button type="button" class="ch${T.widget!==false?' on':''}" data-a="twgtog" style="min-height:32px;font-size:12px;padding:0 12px">${T.widget!==false?'표시함':'숨김'}</button></div>`
     + `<div class="rw">${T.id?'<button class="ch" style="color:var(--no)" data-a="del">삭제</button>':''}<button class="ch pr" data-a="ok">완료</button></div></div></div>`;
 
   requestAnimationFrame(() => {
@@ -329,6 +331,15 @@ if (SH) {
   });
 }
 
+A.twgtog = () => {
+  if (!T) return;
+  T.widget = !(T.widget !== false);
+  const btn = SH ? SH.querySelector('[data-a="twgtog"]') : null;
+  if (btn) {
+    btn.classList.toggle('on', T.widget);
+    btn.textContent = T.widget ? '표시함' : '숨김';
+  }
+};
 A.fmt = () => { S.fmt12 = !S.fmt12; save(); drawSheet(); render(); };
 A.ok = () => {
   if (!T) return;
@@ -338,11 +349,11 @@ A.ok = () => {
   }
   if (T.id) {
     const o = S.items.find(x => x.id === T.id);
-    updItem(T.id, { title: T.title.trim() || o.title, detail: T.detail, time: T.time, alarm: T.alarm });
+    updItem(T.id, { title: T.title.trim() || o.title, detail: T.detail, time: T.time, alarm: T.alarm, widget: T.widget !== false });
   } else if (T.full) {
     const t = T.title.trim();
     if (!t) { T.msg = '제목을 적어 주세요.'; drawSheet(); return; }
-    addItem({ date: sel, title: t, detail: T.detail, time: T.time, alarm: T.alarm });
+    addItem({ date: sel, title: t, detail: T.detail, time: T.time, alarm: T.alarm, widget: T.widget !== false });
     DR = { title: '', time: null, alarm: null };
   } else {
     DR.time = T.time;
