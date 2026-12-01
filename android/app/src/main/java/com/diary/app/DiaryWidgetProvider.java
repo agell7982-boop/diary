@@ -7,7 +7,12 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Color;
+import android.graphics.Paint;
+import android.graphics.RectF;
+import android.view.View;
 import android.widget.RemoteViews;
 
 import org.json.JSONArray;
@@ -40,6 +45,24 @@ public class DiaryWidgetProvider extends AppWidgetProvider {
         } catch (Exception ignored) {}
     }
 
+    private static Bitmap createRoundedBgBitmap(int bgColor, int txColor) {
+        int w = 240, h = 140;
+        Bitmap bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bmp);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setColor(bgColor);
+        paint.setStyle(Paint.Style.FILL);
+        RectF rect = new RectF(1, 1, w - 1, h - 1);
+        canvas.drawRoundRect(rect, 26f, 26f, paint);
+
+        Paint border = new Paint(Paint.ANTI_ALIAS_FLAG);
+        border.setColor(Color.argb(35, Color.red(txColor), Color.green(txColor), Color.blue(txColor)));
+        border.setStyle(Paint.Style.STROKE);
+        border.setStrokeWidth(2f);
+        canvas.drawRoundRect(rect, 26f, 26f, border);
+        return bmp;
+    }
+
     private static void updateSingleWidget(Context context, AppWidgetManager mgr, int widgetId) {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_diary);
         SharedPreferences prefs = context.getSharedPreferences(WIDGET_PREFS, Context.MODE_PRIVATE);
@@ -51,7 +74,9 @@ public class DiaryWidgetProvider extends AppWidgetProvider {
         try { bgColor = Color.parseColor(bgHex); } catch (Exception ignored) {}
         try { txColor = Color.parseColor(txHex); } catch (Exception ignored) {}
 
-        views.setInt(R.id.widget_bg, "setColorFilter", bgColor);
+        try {
+            views.setImageViewBitmap(R.id.widget_bg, createRoundedBgBitmap(bgColor, txColor));
+        } catch (Exception ignored) {}
         views.setTextColor(R.id.widget_date, txColor);
         views.setTextColor(R.id.widget_body, txColor);
         int subColor = Color.argb(175, Color.red(txColor), Color.green(txColor), Color.blue(txColor));
@@ -60,8 +85,14 @@ public class DiaryWidgetProvider extends AppWidgetProvider {
         String todayStr = new SimpleDateFormat("yyyy-MM-dd", Locale.KOREA).format(new Date());
         String headerStr = new SimpleDateFormat("M월 d일 EEEE", Locale.KOREA).format(new Date());
         views.setTextViewText(R.id.widget_date, headerStr);
+
         String ddayStr = prefs.getString("dday", "");
-        views.setTextViewText(R.id.widget_dday, ddayStr);
+        if (ddayStr != null && !ddayStr.isEmpty()) {
+            views.setTextViewText(R.id.widget_dday, ddayStr);
+            views.setViewVisibility(R.id.widget_dday, View.VISIBLE);
+        } else {
+            views.setViewVisibility(R.id.widget_dday, View.GONE);
+        }
 
         String savedDate = prefs.getString("date", "");
         String itemsJson = prefs.getString("items", "[]");

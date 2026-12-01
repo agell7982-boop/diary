@@ -22,8 +22,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:gravity="center_vertical"
-            android:layout_marginBottom="8px">
+            android:gravity="center_vertical">
 
             <TextView
                 android:id="@+id/widget_date"
@@ -38,18 +37,6 @@
                 android:ellipsize="end" />
 
             <TextView
-                android:id="@+id/widget_dday"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text=""
-                android:textSize="11.5sp"
-                android:textStyle="bold"
-                android:textColor="#46688F"
-                android:layout_marginEnd="6dp"
-                android:maxLines="1"
-                android:ellipsize="end" />
-
-            <TextView
                 android:id="@+id/widget_count"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -59,11 +46,24 @@
         </LinearLayout>
 
         <TextView
+            android:id="@+id/widget_dday"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:text=""
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:textColor="#46688F"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:visibility="gone" />
+
+        <TextView
             android:id="@+id/widget_body"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:layout_marginTop="4dp"
+            android:layout_marginTop="5dp"
             android:text="오늘 등록된 일정이 없어요 🌿"
             android:textSize="13sp"
             android:lineSpacingExtra="4dp"

@@ -405,9 +405,16 @@ async function runTest() {
 
       // Period filter & D-Day tests
       A.calsrch();
+      SRCH_Q = '';
       A.srch_per({ p: 'year' });
-      const yearRes = collectSearchMatches();
-      if (!yearRes.hasRange) throw new Error('Period filter failed');
+      const yearEmptyRes = collectSearchMatches();
+      if (!yearEmptyRes.hasRange || yearEmptyRes.diaries.length !== 0 || yearEmptyRes.items.length !== 0) {
+        throw new Error('Empty query with period filter should not dump all data');
+      }
+      SRCH_Q = '제주도';
+      const yearWithQ = collectSearchMatches();
+      if (yearWithQ.diaries.length !== 1) throw new Error('Period filter with query failed');
+      SRCH_Q = '';
       A.srch_per({ p: 'all' });
       A.srch_close();
 

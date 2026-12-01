@@ -25,7 +25,7 @@ function refreshNativeAlarmStatus(){
 }
 let SET_SEC_OPEN={account:false,theme:false,alarm:false,daily:false,font:false,lock:false};
 const SOUND_NAMES={chime:'맑은 차임 (기본)',beep:'디지털 시계 비프',bell:'부드러운 종소리',marimba:'경쾌한 마림바',custom:'내 음원 파일'};
-const APP_CURRENT_VERSION = '2.8.1';
+const APP_CURRENT_VERSION = '2.8.2';
 let UPDATE_STATUS = {
   checked: false,
   hasUpdate: false,

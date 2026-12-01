@@ -1,7 +1,7 @@
 {
-  "version": "2.8.1",
+  "version": "2.8.2",
   "buildDate": "2026-12-01",
-  "releaseNotes": "1) 달력·일기 검색에 기간 필터(전체/오늘/이번 주/이번 달/올해/직접 지정) 및 사진만 보기 필터 추가 2) 디데이(D-Day) 카운터 신설(일정·달력·바탕화면 홈 위젯 동시 표기 및 매년 반복 지원)",
+  "releaseNotes": "1) 홈 위젯 초기 로딩 동기화 강화 및 둥근 배경 비트맵 렌더링 안정화 2) 달력 상단 '오늘' 버튼 가로 한 줄 표기 수정 3) 검색 기간 선택을 접이식 메뉴(일·주·월·년·직접 지정)로 정리 및 검색어 없이 기간만 눌렀을 때 전체 데이터가 쏟아지던 현상 수정",
   "apkUrl": "https://github.com/agell7982-boop/diary/raw/main/diary-debug.apk",
   "apkShortUrl": "https://is.gd/mydiaryapk"
 }

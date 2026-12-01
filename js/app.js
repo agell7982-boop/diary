@@ -136,7 +136,7 @@ A.tab=(d, fromBack=false)=>{
 
 // 시작
 load();migGoals();applyCfg();render();wxLoad();syInit();
-if(typeof syncWidgetData==='function') syncWidgetData();
+if(typeof syncWidgetData==='function'){syncWidgetData();setTimeout(syncWidgetData,600);setTimeout(syncWidgetData,2000);}
 if(typeof initNativeAlarmListeners==='function') initNativeAlarmListeners();
 if(typeof syncCustomAudioToNativeIfNeeded==='function') syncCustomAudioToNativeIfNeeded();
 if(typeof syncScheduledNotifications==='function') syncScheduledNotifications();
@@ -275,6 +275,7 @@ window.addEventListener('popstate', () => {
 async function handleResumeAlarmSync(){
   if(typeof consumeNativeFiredAlarms==='function') await consumeNativeFiredAlarms();
   checkAlarms();
+  if(typeof syncWidgetData==='function') syncWidgetData();
 }
 window.addEventListener('focus', handleResumeAlarmSync);
 window.addEventListener('pageshow', handleResumeAlarmSync);
