@@ -317,10 +317,24 @@ async function runTest() {
     A.skindtog();
     A.tkind({ k: 'memo' });
     A.tlocktog();
-    if (T.kind !== 'memo' || !T.lockScreen) throw new Error('Sheet vertical kind or lock toggle failed');
-    closeSheet();
+    T.title = '';
+    T.detail = '제목 없이 본문만 적은 메모\\n둘째 줄 내용';
+    A.ok();
+    const autoItem = S.items.find(x => x.title === '제목 없이 본문만 적은 메모');
+    if (!autoItem || !autoItem.lockScreen || autoItem.kind !== 'memo') {
+      throw new Error('Auto-title from detail or lockScreen save failed');
+    }
 
-    // Test Separated Lockscreen Card & Save Isolation
+    // Test Repeat lockscreen & label consistency
+    A.rnew();
+    R.title = '반복 잠금 테스트';
+    R.detail = '반복 상세';
+    A.rlocktog();
+    if (!R.lockScreen) throw new Error('Repeat lockScreen toggle failed');
+    A.rsave();
+    if (repListHTML().includes('메모 ')) throw new Error('Repeat list still has stale 메모 label');
+
+    // Test Separated Lockscreen Card, Save Isolation & Pinned Unpin Manager
     console.log("=== THEME & LOCKSCREEN SETTINGS TEST ===");
     SET_SEC_OPEN.theme = true;
     SET_SEC_OPEN.lockscreen = true;
@@ -328,15 +342,22 @@ async function runTest() {
     if (!setView.includes('🎨 화면 테마 & 색상') || !setView.includes('🔒 잠금화면 표시 설정')) {
       throw new Error('Separated theme / lockscreen cards missing');
     }
+    if (!setView.includes('잠금화면에 선택된 글') || !setView.includes('제목 없이 본문만 적은 메모')) {
+      throw new Error('Pinned items list missing in lockscreen settings');
+    }
+    A.lswunpin({ id: autoItem.id });
+    if (S.items.find(x => x.id === autoItem.id).lockScreen !== false) {
+      throw new Error('lswunpin did not clear item lockScreen flag');
+    }
     if (setView.includes('하루 일정 조절 알림')) throw new Error('Removed daily routine card still present in settings');
     await A.lswcol({ c: '#D49B00' });
-    await A.lswhidedone(); // true -> false
+    await A.lswhidedone();
     await A.lswsave();
     if (S.cfg.lockScreenColor !== '#D49B00' || S.cfg.lockScreenHideDone !== false) throw new Error('Lockscreen save failed');
     A.preset({ i: 0 });
-    A.cfgsave(); // Theme save must NOT overwrite lockscreen settings!
+    A.cfgsave();
     if (S.cfg.lockScreenColor !== '#D49B00' || S.cfg.lockScreenHideDone !== false) throw new Error('Theme save clobbered lockscreen config');
-    await A.lswhidedone(); // back to true
+    await A.lswhidedone();
     await A.lswsave();
     SET_SEC_OPEN.theme = false;
     SET_SEC_OPEN.lockscreen = false;

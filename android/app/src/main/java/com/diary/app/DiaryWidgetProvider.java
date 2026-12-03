@@ -83,7 +83,7 @@ public class DiaryWidgetProvider extends AppWidgetProvider {
     }
 
     private static Bitmap createLockShapeBitmap(int accentColor, String shape) {
-        int sz = 96;
+        int sz = 112;
         Bitmap bmp = Bitmap.createBitmap(sz, sz, Bitmap.Config.ARGB_8888);
         Canvas canvas = new Canvas(bmp);
         Paint bg = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -94,49 +94,43 @@ public class DiaryWidgetProvider extends AppWidgetProvider {
         fg.setColor(Color.WHITE);
         fg.setStyle(Paint.Style.FILL);
 
-        Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
-        line.setColor(accentColor);
-        line.setStyle(Paint.Style.STROKE);
-        line.setStrokeWidth(5f);
-        line.setStrokeCap(Paint.Cap.ROUND);
-
         if ("rounded".equals(shape)) {
-            canvas.drawRoundRect(new RectF(8, 8, sz - 8, sz - 8), 22f, 22f, bg);
-            canvas.drawRoundRect(new RectF(24, 24, sz - 24, sz - 24), 10f, 10f, fg);
+            canvas.drawRoundRect(new RectF(8, 8, sz - 8, sz - 8), 26f, 26f, bg);
+            canvas.drawRoundRect(new RectF(28, 28, sz - 28, sz - 28), 12f, 12f, fg);
         } else if ("note".equals(shape)) {
             Path p = new Path();
             p.moveTo(14, 10);
             p.lineTo(sz - 14, 10);
-            p.lineTo(sz - 14, sz - 28);
-            p.lineTo(sz - 32, sz - 10);
+            p.lineTo(sz - 14, sz - 30);
+            p.lineTo(sz - 34, sz - 10);
             p.lineTo(14, sz - 10);
             p.close();
             canvas.drawPath(p, bg);
 
             Paint fold = new Paint(Paint.ANTI_ALIAS_FLAG);
-            fold.setColor(Color.argb(95, 255, 255, 255));
+            fold.setColor(Color.argb(120, 255, 255, 255));
             Path f = new Path();
-            f.moveTo(sz - 32, sz - 28);
-            f.lineTo(sz - 14, sz - 28);
-            f.lineTo(sz - 32, sz - 10);
+            f.moveTo(sz - 34, sz - 30);
+            f.lineTo(sz - 14, sz - 30);
+            f.lineTo(sz - 34, sz - 10);
             f.close();
             canvas.drawPath(f, fold);
 
             Paint whiteLine = new Paint(Paint.ANTI_ALIAS_FLAG);
             whiteLine.setColor(Color.WHITE);
-            whiteLine.setStrokeWidth(5.5f);
+            whiteLine.setStrokeWidth(6f);
             whiteLine.setStrokeCap(Paint.Cap.ROUND);
-            canvas.drawLine(26, 34, sz - 26, 34, whiteLine);
-            canvas.drawLine(26, 50, sz - 28, 50, whiteLine);
-            canvas.drawLine(26, 66, sz - 42, 66, whiteLine);
+            canvas.drawLine(28, 36, sz - 28, 36, whiteLine);
+            canvas.drawLine(28, 56, sz - 30, 56, whiteLine);
+            canvas.drawLine(28, 76, sz - 46, 76, whiteLine);
         } else {
             // circle default
-            canvas.drawCircle(sz / 2f, sz / 2f, 40f, bg);
+            canvas.drawCircle(sz / 2f, sz / 2f, 46f, bg);
             Paint ring = new Paint(Paint.ANTI_ALIAS_FLAG);
             ring.setColor(Color.WHITE);
             ring.setStyle(Paint.Style.STROKE);
-            ring.setStrokeWidth(6f);
-            canvas.drawCircle(sz / 2f, sz / 2f, 20f, ring);
+            ring.setStrokeWidth(7f);
+            canvas.drawCircle(sz / 2f, sz / 2f, 23f, ring);
         }
         return bmp;
     }

@@ -1,7 +1,7 @@
 {
-  "version": "3.2.1",
+  "version": "3.3.0",
   "buildDate": "2026-12-03",
-  "releaseNotes": "메모 둥근 사각 버그 수정(k-mm 클래스 분리), 하단 목록 팝업 자동 닫기, 잠금화면 선택 글만 표시·완료 글 숨기기 수정, 설정 내 잠금화면 설정 카드 분리 및 저장 버튼 추가",
+  "releaseNotes": "재부팅 시 잠금화면 자동 복구, 본문만 써도 첫 줄 자동 제목 저장, 반복 일정 잠금화면 지원, 하단 입력줄 3버튼 단순화, 설정 내 잠금화면 선택 글 모아보기·바로 해제 기능 추가",
   "apkUrl": "https://github.com/agell7982-boop/diary/raw/main/diary-debug.apk",
   "apkShortUrl": "https://is.gd/mydiaryapk"
 }

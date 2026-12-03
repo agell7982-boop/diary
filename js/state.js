@@ -104,7 +104,7 @@ let S = {
     bgKeepAlive: true
   }
 };
-let DR = { title: '', kind: 'event', lockScreen: false, time: null, alarm: null };
+let DR = { kind: 'event', lockScreen: false, time: null, alarm: null };
 
 function load() {
   try {
@@ -210,6 +210,11 @@ function syncWidgetData() {
         detail: i.detail || '',
         done: !!i.done,
         lockScreen: true
+      }))
+      .concat(evs.filter(x => String(x.id).startsWith('rep_')).filter(repEv => {
+        const repId = String(repEv.id).slice(4);
+        const repObj = (S.reps || []).find(r => String(r.id) === repId);
+        return !!(repObj && repObj.lockScreen);
       }));
 
     let lockPool = [];

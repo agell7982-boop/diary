@@ -25,7 +25,7 @@ function refreshNativeAlarmStatus(){
 }
 let SET_SEC_OPEN={account:false,theme:false,lockscreen:false,alarm:false,font:false,lock:false};
 const SOUND_NAMES={chime:'맑은 차임 (기본)',beep:'디지털 시계 비프',bell:'부드러운 종소리',marimba:'경쾌한 마림바',custom:'내 음원 파일'};
-const APP_CURRENT_VERSION = '3.2.1';
+const APP_CURRENT_VERSION = '3.3.0';
 const LOCK_COLOR_PRESETS = [
   { id: 'theme', name: '화면 테마 연동' },
   { id: '#2E7D5B', name: '초록' },
@@ -321,7 +321,20 @@ function setHTML(){
   const lHideDone = lk.lockScreenHideDone !== false;
   const savedLockShow = S.cfg.lockScreenShow !== false;
   const savedHideDone = S.cfg.lockScreenHideDone !== false;
-  const pinnedCnt = (S.items || []).filter(i => !!i.lockScreen && (!savedHideDone || !i.done)).length;
+  const pinnedRawItems = (S.items || []).filter(i => !!i.lockScreen);
+  const pinnedRawReps = (S.reps || []).filter(r => !!r.lockScreen);
+  const pinnedCnt = pinnedRawItems.filter(i => !savedHideDone || !i.done).length + pinnedRawReps.length;
+  const pinnedListHTML = (pinnedRawItems.length || pinnedRawReps.length) ? `
+    <div style="margin-top:10px;padding:10px 12px;border-radius:14px;background:var(--bg);border:1px solid var(--bd)">
+      <div class="mu" style="font-size:12px;margin-bottom:6px;font-weight:500">잠금화면에 선택된 글 (${pinnedRawItems.length + pinnedRawReps.length}건)</div>
+      ${pinnedRawItems.map(i => {
+        const kd = typeof kindOf === 'function' ? kindOf(i.kind) : { cls: 'k-ev' };
+        const dLbl = i.date ? i.date.slice(5).replace('-', '/') : '';
+        return `<div class="set-row" style="padding:6px 0;min-height:36px;gap:8px"><span class="kind-dot ${kd.cls}"></span><span style="flex:1;min-width:0;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${dLbl ? `<span class="mu">${dLbl}</span> ` : ''}${esc(i.title)}${i.done ? ' <span class="mu">(완료)</span>' : ''}</span><button type="button" class="ch" data-a="lswunpin" data-id="${i.id}" style="min-height:28px;font-size:11.5px;padding:0 10px;flex:none">해제</button></div>`;
+      }).join('')}
+      ${pinnedRawReps.map(r => `<div class="set-row" style="padding:6px 0;min-height:36px;gap:8px"><span class="mu" style="flex:none">↻</span><span style="flex:1;min-width:0;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.title)} <span class="mu">(반복)</span></span><button type="button" class="ch" data-a="lswunpin" data-rep="1" data-id="${r.id}" style="min-height:28px;font-size:11.5px;padding:0 10px;flex:none">해제</button></div>`).join('')}
+    </div>
+  ` : '';
 
   return `<div class="hd"><h1>설정</h1></div><div id="ls">
 
@@ -425,7 +438,7 @@ ${UPDATE_STATUS.hasUpdate ? `
             ${LOCK_FILTERS.map(([v,l])=>`<option value="${v}"${lFilter===v?' selected':''}>${l}</option>`).join('')}
           </select>
 
-          <label class="mu" style="display:block;font-size:12px;margin-bottom:6px">잠금화면 표기 색깔</label>
+          <label class="mu" style="display:block;font-size:12px;margin-bottom:6px">잠금화면 배지·강조 색깔</label>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
             ${LOCK_COLOR_PRESETS.map(p => {
               const on = lColor === p.id;
@@ -437,7 +450,7 @@ ${UPDATE_STATUS.hasUpdate ? `
             <span class="mu" style="font-size:12px">${(LOCK_COLOR_PRESETS.find(x=>x.id===lColor)||{}).name||'사용자 색상'}</span>
           </div>
 
-          <label class="mu" for="lsw-shape" style="display:block;font-size:12px;margin-bottom:4px">잠금화면 표기 모양</label>
+          <label class="mu" for="lsw-shape" style="display:block;font-size:12px;margin-bottom:4px">잠금화면 배지·기호 모양</label>
           <select id="lsw-shape" class="in" style="min-height:38px;font-size:13px;margin:0 0 10px">
             ${LOCK_SHAPES.map(([v,l])=>`<option value="${v}"${lShape===v?' selected':''}>${l}</option>`).join('')}
           </select>
@@ -451,9 +464,11 @@ ${UPDATE_STATUS.hasUpdate ? `
             <span style="font-size:13px">완료한 글은 잠금화면에서 숨기기</span>
             <button type="button" class="ch${lHideDone?' on':''}" data-a="lswhidedone" style="min-height:32px;font-size:12px;padding:0 12px">${lHideDone?'숨김':'함께 표시'}</button>
           </div>
-          <p class="mu" style="font-size:11px;margin:8px 0 0;line-height:1.4">💡 색깔과 모양은 잠금화면 알림 배지·글머리 및 홈 화면 위젯에도 함께 적용돼요.</p>
+          <p class="mu" style="font-size:11px;margin:8px 0 0;line-height:1.45">💡 안드로이드 잠금화면 정책상 알림 카드 배경색 자체는 기기 테마를 따르며, 선택한 색깔·모양은 배지 아이콘·강조색·글머리 기호와 홈 위젯에 적용돼요.</p>
         </div>
       ` : `<p class="mu" style="font-size:12px;margin:6px 0 0">꺼짐 상태입니다. 아래 <b>[설정 저장]</b>을 누르면 잠금화면 표시가 완전히 꺼집니다.</p>`}
+
+      ${pinnedListHTML}
 
       <div class="save-bar">
         <div style="flex:1"><span class="mu" style="font-size:12px">${isLockModified?'🔒 변경됨 (저장해야 적용돼요)':'현재 잠금화면 설정 적용됨'}</span></div>
@@ -736,6 +751,16 @@ A.lswcancel=()=>{
   TEMP_LOCK=null;
   render();
   toast('잠금화면 설정을 원래대로 되돌렸어요');
+};
+A.lswunpin=d=>{
+  if(d.rep==='1'){
+    const r=(S.reps||[]).find(x=>String(x.id)===String(d.id));
+    if(r){r.lockScreen=false;save();}
+  }else{
+    updItem(d.id,{lockScreen:false});
+  }
+  render();
+  toast('잠금화면에서 내렸어요');
 };
 A.lswsave=async()=>{
   if(!TEMP_LOCK)TEMP_LOCK=lockPick(S.cfg);

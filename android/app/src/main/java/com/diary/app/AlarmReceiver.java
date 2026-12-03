@@ -16,6 +16,7 @@ public class AlarmReceiver extends BroadcastReceiver {
 
         if (Intent.ACTION_BOOT_COMPLETED.equals(action) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
             DiaryAlarmPlugin.rescheduleSavedAlarms(context);
+            DiaryWidgetProvider.updateAllWidgets(context);
             return;
         }
 

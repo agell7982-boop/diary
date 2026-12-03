@@ -98,23 +98,11 @@ function barHTML(){
   const k = DR.kind || 'event';
   const kd = typeof kindOf === 'function' ? kindOf(k) : { label: '일정', placeholder: '일정을 적어요 (눌러서 글쓰기)', cls: 'k-ev' };
   const pop = KIND_POP ? kindMenuHTML(k, 'setkind', false) : '';
-  return `<div class="ib">${pop}<button type="button" class="kind-btn" data-a="kindtog" aria-expanded="${KIND_POP}"><span class="kind-dot ${kd.cls}"></span><span>${kd.label}</span>${typeof ICO!=='undefined'?ICO.chevU:''}</button><button type="button" class="ib-write" data-a="new">${esc(kd.placeholder)}</button><button class="cb" data-a="dt">${DR.time?fmtTime(DR.time):'시간'}</button><button class="cb" data-a="rp">반복</button><button class="ad" data-a="new" aria-label="자세히 쓰기로 추가">+</button></div>`;
+  return `<div class="ib">${pop}<button type="button" class="kind-btn" data-a="kindtog" aria-expanded="${KIND_POP}"><span class="kind-dot ${kd.cls}"></span><span>${kd.label}</span>${typeof ICO!=='undefined'?ICO.chevU:''}</button><button type="button" class="ib-write" data-a="new">${esc(kd.placeholder)}</button><button class="cb" data-a="rp" style="margin-right:2px">반복</button></div>`;
 }
 A.kindtog = () => { KIND_POP = !KIND_POP; render(); };
 A.setkind = d => { DR.kind = d.k || 'event'; KIND_POP = false; render(); };
-A.dt = () => { closeKindPopups(null); openSheet(null, 'time'); };
 A.new = () => { closeKindPopups(null); openSheet(null, 'new'); };
-A.add = () => {
-  const t = DR.title.trim();
-  if (!t) { A.new(); return; }
-  const keepKind = DR.kind || 'event';
-  addItem({ date: sel, kind: keepKind, lockScreen: !!DR.lockScreen, title: t, time: DR.time, alarm: DR.alarm });
-  DR = { title: '', kind: keepKind, lockScreen: false, time: null, alarm: null };
-  KIND_POP = false;
-  render();
-};
-document.addEventListener('input', e => { if (e.target.id === 'ti') DR.title = e.target.value; });
-document.addEventListener('keydown', e => { if (e.target.id === 'ti' && e.key === 'Enter') A.add(); });
 
 /* 4. 시간·알람 설정 시트 */
 function openSheet(id, mode){
@@ -128,9 +116,10 @@ function openSheet(id, mode){
   T = {
     id: id || null,
     full: !!(i || mode === 'new'),
+    date: i ? i.date : sel,
     kind: i ? (i.kind || 'event') : (DR.kind || 'event'),
     lockScreen: i ? !!i.lockScreen : !!DR.lockScreen,
-    title: i ? i.title : (mode === 'new' ? DR.title : ''),
+    title: i ? i.title : '',
     detail: i ? (i.detail || '') : '',
     time: i ? i.time : DR.time,
     alarm: i ? i.alarm : DR.alarm,
@@ -349,13 +338,16 @@ function sheetKindFieldHTML(){
 function drawSheet(){
   if (!SH) return;
   const curKind = T.kind || 'event';
+  const tdDate = T.date || sel;
+  const sd = dkey(tdDate);
+  const dateBadge = `📅 ${sd.getMonth()+1}월 ${sd.getDate()}일 (${WD[sd.getDay()]})`;
   SH.innerHTML = `<div class="ov" data-a="ovx"><div class="sh" role="dialog" aria-modal="true" aria-label="시간과 알람">`
-    + (T.full ? `<div class="set-row" style="padding:2px 0 8px;border-top:0"><label class="mu" style="margin:0">목록</label><div id="sheet-kind-wrap">${sheetKindFieldHTML()}</div></div>`
+    + (T.full ? `<div class="set-row" style="padding:0 0 8px;border-top:0"><span class="mu" style="font-size:12.5px">${dateBadge}</span><div id="sheet-kind-wrap">${sheetKindFieldHTML()}</div></div>`
       + `${S.reps.length?'<p class="mu" style="margin:0 0 4px">반복 틀</p><div class="rw" style="flex-wrap:wrap">'+S.reps.map(r=>`<button class="ch" data-a="tpl" data-id="${r.id}">${esc(r.title)}</button>`).join('')+'</div>':''}`
-      + `<label class="mu" for="q-t">제목</label><input id="q-t" class="in" placeholder="${esc(kindOf(curKind).label)} 제목을 적어 주세요" value="${esc(T.title)}">`
+      + `${T.msg?`<p class="mu" style="color:var(--th);margin:0 0 6px;font-weight:500">${esc(T.msg)}</p>`:''}`
+      + `<label class="mu" for="q-t">제목</label><input id="q-t" class="in" placeholder="${esc(kindOf(curKind).label)} 제목 (비우면 내용 첫 줄 자동 입력)" value="${esc(T.title)}">`
       + `<label class="mu" for="q-d">자세히 쓰기</label><textarea id="q-d" class="in" rows="5" placeholder="자유롭게 적어 보세요">${esc(T.detail)}</textarea>`
-      + `<div class="set-row" style="margin:2px 0 10px;padding:8px 12px;border:1px solid var(--bd);border-radius:12px;background:var(--bg)"><div style="padding-right:8px"><div style="font-size:13.5px;font-weight:500">${typeof ICO!=='undefined'?ICO.lock:''} 잠금화면에 표시</div><div class="mu" style="font-size:11.5px">선택하면 설정의 색상·모양으로 잠금화면에 띄워요</div></div><button type="button" id="sheet-lock-btn" class="ch${T.lockScreen?' on':''}" data-a="tlocktog" style="min-height:34px;padding:0 14px;flex:none">${T.lockScreen?'표시함':'안 함'}</button></div>`
-      + `${T.msg?`<p class="mu" style="color:var(--th);margin:0 0 8px">${esc(T.msg)}</p>`:''}` : '')
+      + `<div class="set-row" style="margin:2px 0 10px;padding:8px 12px;border:1px solid var(--bd);border-radius:12px;background:var(--bg)"><div style="padding-right:8px"><div style="font-size:13.5px;font-weight:500">${typeof ICO!=='undefined'?ICO.lock:''} 잠금화면에 표시</div><div class="mu" style="font-size:11.5px">선택하면 설정의 배지·색깔로 잠금화면에 띄워요</div></div><button type="button" id="sheet-lock-btn" class="ch${T.lockScreen?' on':''}" data-a="tlocktog" style="min-height:34px;padding:0 14px;flex:none">${T.lockScreen?'표시함':'안 함'}</button></div>` : '')
     + `<label class="mu">시간 설정 (직접 쓰거나 위아래로 드래그)</label>`
     + wheelPickerHTML()
     + `<div class="rw" style="margin-bottom:8px"><button class="ch" data-a="fmt">${S.fmt12?'오전·오후 표기':'24시간 표기'}</button></div>`
@@ -418,15 +410,26 @@ A.ok = () => {
   if (T.lockScreen && S.cfg && S.cfg.lockScreenShow === false) {
     S.cfg.lockScreenShow = true;
   }
-  if (T.id) {
-    const o = S.items.find(x => x.id === T.id);
-    updItem(T.id, { kind: T.kind || 'event', lockScreen: !!T.lockScreen, title: T.title.trim() || o.title, detail: T.detail, time: T.time, alarm: T.alarm });
-  } else if (T.full) {
-    const t = T.title.trim();
-    if (!t) { T.msg = '제목을 적어 주세요.'; drawSheet(); return; }
-    const keepKind = T.kind || 'event';
-    addItem({ date: sel, kind: keepKind, lockScreen: !!T.lockScreen, title: t, detail: T.detail, time: T.time, alarm: T.alarm });
-    DR = { title: '', kind: keepKind, lockScreen: false, time: null, alarm: null };
+  if (T.id || T.full) {
+    let t = (T.title || '').trim();
+    const dBody = (T.detail || '').trim();
+    if (!t && dBody) {
+      const firstLine = dBody.split(/\r?\n/)[0].trim();
+      t = firstLine.length > 28 ? firstLine.slice(0, 28) + '…' : firstLine;
+    }
+    if (!t) {
+      T.msg = '제목이나 내용을 적어 주세요.';
+      drawSheet();
+      requestAnimationFrame(() => { const qt = document.getElementById('q-t'); if (qt) qt.focus(); });
+      return;
+    }
+    if (T.id) {
+      updItem(T.id, { kind: T.kind || 'event', lockScreen: !!T.lockScreen, title: t, detail: T.detail, time: T.time, alarm: T.alarm });
+    } else {
+      const keepKind = T.kind || 'event';
+      addItem({ date: T.date || sel, kind: keepKind, lockScreen: !!T.lockScreen, title: t, detail: T.detail, time: T.time, alarm: T.alarm });
+      DR = { kind: keepKind, lockScreen: false, time: null, alarm: null };
+    }
   } else {
     DR.time = T.time;
     DR.alarm = T.alarm;

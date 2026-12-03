@@ -179,7 +179,7 @@ function repListHTML(){
   if (!rs.length) return '';
   const rows = rs.map(r => {
     const dn = !!S.rdone[sel + '|' + r.id];
-    return `<div class="r"><button class="ck${dn?' dn':''}" role="checkbox" aria-checked="${dn}" aria-label="완료 표시" data-a="rtg" data-id="${r.id}"></button><button class="rb" data-a="redit" data-id="${r.id}"><span class="mu tm">${fmtTime(r.time)}</span><span class="ti${dn?' dd':''}">${esc(r.title)}</span><span class="mu">${r.detail?'메모 ':''}${r.alarm!==null&&r.alarm!==undefined?'⏰ ':''}${rdays(r)}</span></button></div>`;
+    return `<div class="r"><button class="ck${dn?' dn':''}" role="checkbox" aria-checked="${dn}" aria-label="완료 표시" data-a="rtg" data-id="${r.id}"></button><button class="rb" data-a="redit" data-id="${r.id}"><span class="mu tm">${fmtTime(r.time)}</span><span class="ti${dn?' dd':''}">${esc(r.title)}</span><span class="mu" style="display:inline-flex;align-items:center;gap:4px">${r.lockScreen?(typeof ICO!=='undefined'?ICO.lock:'🔒'):''}${r.detail?'내용 ':''}${r.alarm!==null&&r.alarm!==undefined?'⏰ ':''}${rdays(r)}</span></button></div>`;
   }).join('');
   return `<div class="rpn"><button class="rph" data-a="rptog" aria-expanded="${RPO}"><span>↻ 반복 일정 ${rs.length}</span><span class="mu">${RPO?'접기':'펼치기'}</span></button>${RPO?`<div class="rpl">${rows}</div>`:''}</div>`;
 }
@@ -189,18 +189,19 @@ function drawRep(){
   if (!SH || !R) return;
   const L = R.mode === 'list';
   SH.innerHTML = `<div class="ov" data-a="ovx"><div class="sh" role="dialog" aria-modal="true" aria-label="반복 일정">` + (L ?
-    (S.reps.map(r => `<div class="r"><button type="button" class="rb" data-a="redit" data-id="${r.id}"><span class="mu tm">${fmtTime(r.time)}</span><span class="ti">${esc(r.title)}</span><span class="mu">${r.detail?'메모 ':''}${r.alarm!==null&&r.alarm!==undefined?'⏰ ':''}${rdays(r)}</span></button><button type="button" class="rd" data-a="rdel" data-id="${r.id}">삭제</button></div>`).join('') || '<p class="mu">아직 반복 일정이 없어요.</p>') + `<p class="mu" style="font-size:12px;margin:8px 0 14px">반복 일정은 일정 화면 아래에 날짜별로 표시됩니다. 목록을 누르면 바로 수정/삭제할 수 있어요.</p><div class="rw"><button type="button" class="ch on" data-a="rnew">＋ 새 반복 추가</button></div>`
+    (S.reps.map(r => `<div class="r"><button type="button" class="rb" data-a="redit" data-id="${r.id}"><span class="mu tm">${fmtTime(r.time)}</span><span class="ti">${esc(r.title)}</span><span class="mu" style="display:inline-flex;align-items:center;gap:4px">${r.lockScreen?(typeof ICO!=='undefined'?ICO.lock:'🔒'):''}${r.detail?'내용 ':''}${r.alarm!==null&&r.alarm!==undefined?'⏰ ':''}${rdays(r)}</span></button><button type="button" class="rd" data-a="rdel" data-id="${r.id}">삭제</button></div>`).join('') || '<p class="mu">아직 반복 일정이 없어요.</p>') + `<p class="mu" style="font-size:12px;margin:8px 0 14px">반복 일정은 일정 화면 아래에 날짜별로 표시됩니다. 목록을 누르면 바로 수정/삭제할 수 있어요.</p><div class="rw"><button type="button" class="ch on" data-a="rnew">＋ 새 반복 추가</button></div>`
     : `<label class="mu" for="r-t">내용</label><input id="r-t" class="in" value="${esc(R.title)}" placeholder="반복할 일정 제목 (예: 독서, 운동)">`
     + `<label class="mu" for="r-x">시간 (비우면 종일)</label><input id="r-x" class="in" value="${R.time?fmtTime(R.time):''}" placeholder="예: 7:30, 오후 7시 30분"><p class="mu" id="r-m" style="margin:0 0 8px">${R.msg||''}</p>`
     + `<label class="mu" for="r-l">알람</label><select id="r-l" class="in"${R.time?'':' disabled'}>${ALARMS.map(([v, l]) => `<option value="${v===null?'':v}"${R.alarm===v?' selected':''}>${l}</option>`).join('')}</select><p class="mu" style="margin:4px 0 8px">반복 일정 당일 설정한 시간에 소리와 알림창으로 알려드려요.</p>`
     + `<div class="rw" style="margin-bottom:6px"><button type="button" class="ch${R.kind==='wd'?' on':''}" data-a="rkind" data-v="wd">요일마다</button><button type="button" class="ch${R.kind==='every'?' on':''}" data-a="rkind" data-v="every">며칠마다</button></div>`
     + (R.kind === 'wd' ? `<div class="rw" style="flex-wrap:wrap;gap:6px;margin:8px 0 12px">${[0,1,2,3,4,5,6].map(i => `<button type="button" class="ch${(R.days||[]).map(Number).includes(i)?' on':''}" data-a="rday" data-d="${i}" style="min-width:38px;padding:0 10px">${WD[i]}</button>`).join('')}</div>` : `<label class="mu" for="r-n">몇 일에 한 번</label><input id="r-n" class="in" type="number" min="1" max="365" value="${R.every}">`)
-    + `<label class="mu" for="r-s">시작일</label><input id="r-s" class="in" type="date" value="${R.start}"><label class="mu" for="r-d">자세히 쓰기 (선택)</label><textarea id="r-d" class="in" rows="3" placeholder="메모할 내용이 있다면 적어보세요">${esc(R.detail||'')}</textarea>`
+    + `<label class="mu" for="r-s">시작일</label><input id="r-s" class="in" type="date" value="${R.start}"><label class="mu" for="r-d">자세히 쓰기 (선택)</label><textarea id="r-d" class="in" rows="3" placeholder="내용이 있다면 적어보세요">${esc(R.detail||'')}</textarea>`
+    + `<div class="set-row" style="margin:4px 0 6px;padding:8px 12px;border:1px solid var(--bd);border-radius:12px;background:var(--bg)"><div style="padding-right:8px"><div style="font-size:13.5px;font-weight:500">${typeof ICO!=='undefined'?ICO.lock:''} 잠금화면에 표시</div><div class="mu" style="font-size:11.5px">해당 반복 요일/날짜에 잠금화면에 띄워요</div></div><button type="button" id="rep-lock-btn" class="ch${R.lockScreen?' on':''}" data-a="rlocktog" style="min-height:34px;padding:0 14px;flex:none">${R.lockScreen?'표시함':'안 함'}</button></div>`
     + `<div class="rw" style="margin-top:14px;align-items:center"><button type="button" class="ch" data-a="rback">목록</button>${R.id ? `<button type="button" class="ch" style="color:var(--no);border-color:color-mix(in srgb,var(--no) 40%,var(--bd))" data-a="rdelcur" data-id="${R.id}">반복 삭제</button>` : ''}<button type="button" class="ch on" style="margin-left:auto" data-a="rsave">저장</button></div>`) + `</div></div>`;
 }
 
 A.rp = () => { if (typeof closeKindPopups === 'function') closeKindPopups(null); R = { mode: 'list' }; drawRep(); };
-A.rnew = () => { R = { mode: 'edit', id: null, title: '', time: null, alarm: null, kind: 'wd', days: [0, 1, 2, 3, 4, 5, 6], every: 2, start: ymd(new Date()), detail: '', msg: '' }; drawRep(); };
+A.rnew = () => { R = { mode: 'edit', id: null, title: '', time: null, alarm: null, kind: 'wd', days: [0, 1, 2, 3, 4, 5, 6], every: 2, start: ymd(new Date()), detail: '', lockScreen: false, msg: '' }; drawRep(); };
 A.redit = d => {
   const r = S.reps.find(x => String(x.id) === String(d.id));
   if (!r) return;
@@ -215,9 +216,19 @@ A.redit = d => {
     every: r.every || 2,
     start: r.start || ymd(new Date()),
     detail: r.detail || '',
+    lockScreen: !!r.lockScreen,
     msg: ''
   };
   drawRep();
+};
+A.rlocktog = () => {
+  if (!R) return;
+  R.lockScreen = !R.lockScreen;
+  const btn = document.getElementById('rep-lock-btn');
+  if (btn) {
+    btn.classList[R.lockScreen ? 'add' : 'remove']('on');
+    btn.textContent = R.lockScreen ? '표시함' : '안 함';
+  }
 };
 A.rdel = d => {
   const targetId = d.id;
@@ -308,11 +319,14 @@ A.rsave = () => {
   if (g('r-s')) R.start = g('r-s');
   const bad = !R.title.trim() ? '내용을 적어 주세요.' : R.kind === 'wd' && (!R.days || !R.days.length) ? '요일을 하나 이상 골라 주세요.' : R.kind === 'every' && !(R.every >= 1) ? '1 이상의 숫자를 적어 주세요.' : !R.start ? '시작일을 골라 주세요.' : '';
   if (bad) { rerr(bad); return; }
-  if (R.alarm !== null) {
+  if (R.alarm !== null || R.lockScreen) {
     if (typeof requestAlarmPermission === 'function') requestAlarmPermission();
     else if ("Notification" in window && Notification.permission === 'default') Notification.requestPermission();
   }
-  const o = { title: R.title.trim(), time: R.time, alarm: R.alarm, kind: R.kind, days: [...(R.days||[])].map(Number).sort((a,b)=>a-b), every: R.every, start: R.start, detail: R.detail };
+  if (R.lockScreen && S.cfg && S.cfg.lockScreenShow === false) {
+    S.cfg.lockScreenShow = true;
+  }
+  const o = { title: R.title.trim(), time: R.time, alarm: R.alarm, kind: R.kind, days: [...(R.days||[])].map(Number).sort((a,b)=>a-b), every: R.every, start: R.start, detail: R.detail, lockScreen: !!R.lockScreen };
   if (R.id) {
     const existing = S.reps.find(x => String(x.id) === String(R.id));
     if (existing) Object.assign(existing, o);
