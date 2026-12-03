@@ -11,7 +11,7 @@ const GRAD_PRESETS=[
   {name:'모던 미드나잇',bg:[28,30,34],bg2:[18,20,24],tx:[240,242,245]}
 ];
 
-let TEMP_CFG=null, TEMP_SND=null, TEMP_VOL=null, COLOR_DETAIL_OPEN=false, PW_BOX_OPEN=false, EMAIL_LOGIN_OPEN=false, ALARM_GUIDE_OPEN=false;
+let TEMP_CFG=null, TEMP_LOCK=null, TEMP_SND=null, TEMP_VOL=null, COLOR_DETAIL_OPEN=false, PW_BOX_OPEN=false, EMAIL_LOGIN_OPEN=false, ALARM_GUIDE_OPEN=false;
 let NATIVE_ALARM_STATUS={checked:false, canScheduleExactAlarms:true, ignoringBatteryOptimizations:true, notificationsEnabled:true, alarmStreamVolume:1};
 function refreshNativeAlarmStatus(){
   const da=typeof getDiaryAlarmPlugin==='function'?getDiaryAlarmPlugin():null;
@@ -23,11 +23,11 @@ function refreshNativeAlarmStatus(){
     }
   }).catch(()=>{});
 }
-let SET_SEC_OPEN={account:false,theme:false,alarm:false,font:false,lock:false};
+let SET_SEC_OPEN={account:false,theme:false,lockscreen:false,alarm:false,font:false,lock:false};
 const SOUND_NAMES={chime:'맑은 차임 (기본)',beep:'디지털 시계 비프',bell:'부드러운 종소리',marimba:'경쾌한 마림바',custom:'내 음원 파일'};
-const APP_CURRENT_VERSION = '3.2.0';
+const APP_CURRENT_VERSION = '3.2.1';
 const LOCK_COLOR_PRESETS = [
-  { id: 'theme', name: '테마 연동' },
+  { id: 'theme', name: '화면 테마 연동' },
   { id: '#2E7D5B', name: '초록' },
   { id: '#D64545', name: '빨강' },
   { id: '#D49B00', name: '노랑' },
@@ -41,16 +41,35 @@ const LOCK_SHAPES = [
   ['note', '📝 메모 카드']
 ];
 const LOCK_FILTERS = [
-  ['selected', '일정에서 잠금화면 선택한 글만'],
-  ['all', '선택한 글 + 오늘 일정 전체'],
-  ['memo_thought', '메모·생각만'],
-  ['event', '일정만']
+  ['selected', '일정에서 [잠금화면에 표시] 선택한 글만'],
+  ['all', '오늘 일정·메모 전체 표시'],
+  ['memo_thought', '오늘 메모·생각만 표시'],
+  ['event', '오늘 일정만 표시']
 ];
 const LOCK_CONTENTS = [
   ['title_detail', '제목 + 내용 미리보기'],
   ['title', '제목만 깔끔히'],
   ['title_time', '시간 + 제목']
 ];
+function themePick(cfg){
+  return {
+    bg: cfg && Array.isArray(cfg.bg) ? [...cfg.bg] : null,
+    bg2: cfg && Array.isArray(cfg.bg2) ? [...cfg.bg2] : null,
+    tx: cfg && Array.isArray(cfg.tx) ? [...cfg.tx] : null,
+    grad: !!(cfg && cfg.grad)
+  };
+}
+function lockPick(cfg){
+  const c = cfg || {};
+  return {
+    lockScreenShow: c.lockScreenShow !== false,
+    lockScreenFilter: c.lockScreenFilter || 'selected',
+    lockScreenColor: c.lockScreenColor || 'theme',
+    lockScreenShape: c.lockScreenShape || 'circle',
+    lockScreenContent: c.lockScreenContent || 'title_detail',
+    lockScreenHideDone: c.lockScreenHideDone !== false
+  };
+}
 let UPDATE_STATUS = {
   checked: false,
   hasUpdate: false,
@@ -237,7 +256,7 @@ function applyCfg(customCfg){
 }
 
 function updateColorPreview(k,c,box){
-  if(!TEMP_CFG)TEMP_CFG=JSON.parse(JSON.stringify(S.cfg));
+  if(!TEMP_CFG)TEMP_CFG=themePick(S.cfg);
   TEMP_CFG[k]=c;
   applyCfg(TEMP_CFG);
   box=box||document.querySelector(`.cp[data-k="${k}"]`);
@@ -283,20 +302,26 @@ function secCardHead(secId, title, summary, badgeText){
 }
 
 function setHTML(){
-  if(!TEMP_CFG)TEMP_CFG=JSON.parse(JSON.stringify(S.cfg));
+  if(!TEMP_CFG)TEMP_CFG=themePick(S.cfg);
+  if(!TEMP_LOCK)TEMP_LOCK=lockPick(S.cfg);
   const c=getActiveCfg(),has=!!S.cfg.pw;
-  const isModified=JSON.stringify(TEMP_CFG)!==JSON.stringify(S.cfg);
+  const isModified=JSON.stringify(themePick(TEMP_CFG))!==JSON.stringify(themePick(S.cfg));
+  const lk=TEMP_LOCK;
+  const isLockModified=JSON.stringify(lockPick(TEMP_LOCK))!==JSON.stringify(lockPick(S.cfg));
   const curSound=TEMP_SND||S.cfg.alarmSound||'chime';
   const curVol=TEMP_VOL!==null?TEMP_VOL:(S.cfg.alarmVol!==undefined?S.cfg.alarmVol:80);
   const isVolModified=TEMP_VOL!==null&&TEMP_VOL!==(S.cfg.alarmVol!==undefined?S.cfg.alarmVol:80);
   const isSndModified=(TEMP_SND!==null&&TEMP_SND!==(S.cfg.alarmSound||'chime'))||isVolModified;
   const hasCustomAudio=!!S.cfg.customAudioName;
-  const lShow = S.cfg.lockScreenShow !== false;
-  const lFilter = S.cfg.lockScreenFilter || 'selected';
-  const lColor = S.cfg.lockScreenColor || 'theme';
-  const lShape = S.cfg.lockScreenShape || 'circle';
-  const lCont = S.cfg.lockScreenContent || 'title_detail';
-  const pinnedCnt = (S.items || []).filter(i => !!i.lockScreen && (!S.cfg.lockScreenHideDone || !i.done)).length;
+  const lShow = lk.lockScreenShow !== false;
+  const lFilter = lk.lockScreenFilter || 'selected';
+  const lColor = lk.lockScreenColor || 'theme';
+  const lShape = lk.lockScreenShape || 'circle';
+  const lCont = lk.lockScreenContent || 'title_detail';
+  const lHideDone = lk.lockScreenHideDone !== false;
+  const savedLockShow = S.cfg.lockScreenShow !== false;
+  const savedHideDone = S.cfg.lockScreenHideDone !== false;
+  const pinnedCnt = (S.items || []).filter(i => !!i.lockScreen && (!savedHideDone || !i.done)).length;
 
   return `<div class="hd"><h1>설정</h1></div><div id="ls">
 
@@ -346,12 +371,12 @@ ${UPDATE_STATUS.hasUpdate ? `
   ` : ''}
 </div>
 
-<!-- 2. 화면 테마 & 잠금화면 표시 카드 -->
+<!-- 2. 화면 테마 & 색상 카드 -->
 <div class="set-card${SET_SEC_OPEN.theme?'':' closed'}">
-  ${secCardHead('theme', '🎨 화면 테마 & 잠금화면 표시', '배경색, 그라데이션, 잠금화면 메모 색깔·모양·표시 설정', `${c.grad?'그라데이션':'단색'} · ${lShow?'잠금화면 켜짐':'잠금화면 꺼짐'}`)}
+  ${secCardHead('theme', '🎨 화면 테마 & 색상', '배경색, 은은한 그라데이션, 다크모드 및 프리셋 테마', c.grad?'그라데이션 ON':'단색 배경')}
   ${SET_SEC_OPEN.theme ? `
     <div class="set-card-body">
-      <p class="set-card-desc">원하는 감성 테마를 터치하고 <b>[색상 저장]</b>을 누르면 앱 화면과 잠금화면 테마가 함께 바뀌어요.</p>
+      <p class="set-card-desc">원하는 감성 테마를 터치하고 아래 <b>[색상 저장]</b>을 눌러주세요.</p>
       
       <div class="presets">${GRAD_PRESETS.map((p,idx)=>`<button class="pbtn" data-a="preset" data-i="${idx}"><span class="pdot" style="background:linear-gradient(135deg,rgb(${p.bg}),rgb(${p.bg2}))"></span><span>${p.name}</span></button>`).join('')}</div>
 
@@ -376,51 +401,64 @@ ${UPDATE_STATUS.hasUpdate ? `
         <button class="ch" data-a="cfgcancel">되돌리기</button>
         <button class="ch on" data-a="cfgsave">색상 저장</button>
       </div>
+    </div>
+  ` : ''}
+</div>
 
-      <div class="set-col" style="margin-top:8px">
-        <div class="set-row" style="padding:4px 0;border-top:0">
-          <div style="padding-right:10px">
-            <div style="font-size:14px;font-weight:600">${typeof ICO!=='undefined'?ICO.lock:''} 잠금화면 메모·일정 표시</div>
-            <div class="mu" style="font-size:12px;margin-top:2px">일정에서 '잠금화면 표시'를 선택한 글(${pinnedCnt}건)을 잠금화면에 보여줘요.</div>
-          </div>
-          <button class="ch${lShow?' on':''}" data-a="lswtog" style="flex:none;white-space:nowrap">${lShow?'켜짐':'꺼짐'}</button>
+<!-- 3. 잠금화면 표시 설정 카드 -->
+<div class="set-card${SET_SEC_OPEN.lockscreen?'':' closed'}">
+  ${secCardHead('lockscreen', '🔒 잠금화면 표시 설정', '일정·메모에서 선택한 글의 잠금화면 표시, 색깔·모양·완료 글 숨기기', savedLockShow ? `켜짐 · 선택 ${pinnedCnt}건` : '꺼짐')}
+  ${SET_SEC_OPEN.lockscreen ? `
+    <div class="set-card-body">
+      <div class="set-row">
+        <div style="padding-right:10px">
+          <div style="font-size:14px;font-weight:600">잠금화면에 선택한 글 표시</div>
+          <div class="mu" style="font-size:12px;margin-top:2px">일정 작성·수정 시 '잠금화면에 표시'를 켠 글만 잠금화면에 띄워요.</div>
         </div>
-        ${lShow ? `
-          <div style="margin-top:10px;padding:10px 12px;border-radius:14px;background:var(--bg);border:1px solid var(--bd)">
-            <label class="mu" for="lsw-filter" style="display:block;font-size:12px;margin-bottom:4px">표시할 대상</label>
-            <select id="lsw-filter" class="in" style="min-height:38px;font-size:13px;margin:0 0 10px">
-              ${LOCK_FILTERS.map(([v,l])=>`<option value="${v}"${lFilter===v?' selected':''}>${l}</option>`).join('')}
-            </select>
+        <button class="ch${lShow?' on':''}" data-a="lswtog" style="flex:none;white-space:nowrap">${lShow?'켜짐':'꺼짐'}</button>
+      </div>
 
-            <label class="mu" style="display:block;font-size:12px;margin-bottom:6px">잠금화면 표기 색깔</label>
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
-              ${LOCK_COLOR_PRESETS.map(p => {
-                const on = lColor === p.id;
-                const dotBg = p.id === 'theme'
-                  ? `linear-gradient(135deg,${rgbArrToHex(c.bg,'#FAF8F4')},${rgbArrToHex(c.bg2,'#DCE8F5')})`
-                  : p.id;
-                return `<button type="button" class="pc" data-a="lswcol" data-c="${p.id}" title="${p.name}" style="background:${dotBg};${on?'outline:2.5px solid var(--ac);outline-offset:2px;':''}">${p.id==='theme'?'<span style="font-size:11px;font-weight:700;color:var(--tx)">T</span>':''}</button>`;
-              }).join('')}
-              <span class="mu" style="font-size:12px">${(LOCK_COLOR_PRESETS.find(x=>x.id===lColor)||{}).name||'사용자 색상'}</span>
-            </div>
+      ${lShow ? `
+        <div style="margin-top:8px;padding:12px;border-radius:14px;background:var(--bg);border:1px solid var(--bd)">
+          <label class="mu" for="lsw-filter" style="display:block;font-size:12px;margin-bottom:4px">표시할 대상</label>
+          <select id="lsw-filter" class="in" style="min-height:38px;font-size:13px;margin:0 0 10px">
+            ${LOCK_FILTERS.map(([v,l])=>`<option value="${v}"${lFilter===v?' selected':''}>${l}</option>`).join('')}
+          </select>
 
-            <label class="mu" for="lsw-shape" style="display:block;font-size:12px;margin-bottom:4px">잠금화면 표기 모양</label>
-            <select id="lsw-shape" class="in" style="min-height:38px;font-size:13px;margin:0 0 10px">
-              ${LOCK_SHAPES.map(([v,l])=>`<option value="${v}"${lShape===v?' selected':''}>${l}</option>`).join('')}
-            </select>
-
-            <label class="mu" for="lsw-content" style="display:block;font-size:12px;margin-bottom:4px">잠금화면 표시 형식</label>
-            <select id="lsw-content" class="in" style="min-height:38px;font-size:13px;margin:0 0 8px">
-              ${LOCK_CONTENTS.map(([v,l])=>`<option value="${v}"${lCont===v?' selected':''}>${l}</option>`).join('')}
-            </select>
-
-            <div class="set-row" style="padding:6px 0 0;min-height:36px">
-              <span style="font-size:13px">완료한 글은 잠금화면에서 숨기기</span>
-              <button type="button" class="ch${S.cfg.lockScreenHideDone?' on':''}" data-a="lswhidedone" style="min-height:32px;font-size:12px;padding:0 12px">${S.cfg.lockScreenHideDone?'숨김':'함께 표시'}</button>
-            </div>
-            <p class="mu" style="font-size:11px;margin:8px 0 0;line-height:1.4">💡 색깔과 모양은 잠금화면 알림 배지·글머리 및 홈 화면 위젯에도 함께 적용돼요.</p>
+          <label class="mu" style="display:block;font-size:12px;margin-bottom:6px">잠금화면 표기 색깔</label>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+            ${LOCK_COLOR_PRESETS.map(p => {
+              const on = lColor === p.id;
+              const dotBg = p.id === 'theme'
+                ? `linear-gradient(135deg,${rgbArrToHex(c.bg,'#FAF8F4')},${rgbArrToHex(c.bg2,'#DCE8F5')})`
+                : p.id;
+              return `<button type="button" class="pc" data-a="lswcol" data-c="${p.id}" title="${p.name}" style="background:${dotBg};${on?'outline:2.5px solid var(--ac);outline-offset:2px;':''}">${p.id==='theme'?'<span style="font-size:11px;font-weight:700;color:var(--tx)">T</span>':''}</button>`;
+            }).join('')}
+            <span class="mu" style="font-size:12px">${(LOCK_COLOR_PRESETS.find(x=>x.id===lColor)||{}).name||'사용자 색상'}</span>
           </div>
-        ` : ''}
+
+          <label class="mu" for="lsw-shape" style="display:block;font-size:12px;margin-bottom:4px">잠금화면 표기 모양</label>
+          <select id="lsw-shape" class="in" style="min-height:38px;font-size:13px;margin:0 0 10px">
+            ${LOCK_SHAPES.map(([v,l])=>`<option value="${v}"${lShape===v?' selected':''}>${l}</option>`).join('')}
+          </select>
+
+          <label class="mu" for="lsw-content" style="display:block;font-size:12px;margin-bottom:4px">잠금화면 표시 형식</label>
+          <select id="lsw-content" class="in" style="min-height:38px;font-size:13px;margin:0 0 8px">
+            ${LOCK_CONTENTS.map(([v,l])=>`<option value="${v}"${lCont===v?' selected':''}>${l}</option>`).join('')}
+          </select>
+
+          <div class="set-row" style="padding:6px 0 0;min-height:36px">
+            <span style="font-size:13px">완료한 글은 잠금화면에서 숨기기</span>
+            <button type="button" class="ch${lHideDone?' on':''}" data-a="lswhidedone" style="min-height:32px;font-size:12px;padding:0 12px">${lHideDone?'숨김':'함께 표시'}</button>
+          </div>
+          <p class="mu" style="font-size:11px;margin:8px 0 0;line-height:1.4">💡 색깔과 모양은 잠금화면 알림 배지·글머리 및 홈 화면 위젯에도 함께 적용돼요.</p>
+        </div>
+      ` : `<p class="mu" style="font-size:12px;margin:6px 0 0">꺼짐 상태입니다. 아래 <b>[설정 저장]</b>을 누르면 잠금화면 표시가 완전히 꺼집니다.</p>`}
+
+      <div class="save-bar">
+        <div style="flex:1"><span class="mu" style="font-size:12px">${isLockModified?'🔒 변경됨 (저장해야 적용돼요)':'현재 잠금화면 설정 적용됨'}</span></div>
+        <button class="ch" data-a="lswcancel">되돌리기</button>
+        <button class="ch on" data-a="lswsave">설정 저장</button>
       </div>
     </div>
   ` : ''}
@@ -635,7 +673,7 @@ A.emailtog=()=>{EMAIL_LOGIN_OPEN=!EMAIL_LOGIN_OPEN;render()};
 A.preset=d=>{
   const p=GRAD_PRESETS[+d.i];
   if(!p)return;
-  if(!TEMP_CFG)TEMP_CFG=JSON.parse(JSON.stringify(S.cfg));
+  if(!TEMP_CFG)TEMP_CFG=themePick(S.cfg);
   TEMP_CFG.bg=[...p.bg];
   TEMP_CFG.bg2=[...p.bg2];
   TEMP_CFG.tx=[...p.tx];
@@ -646,25 +684,24 @@ A.preset=d=>{
 };
 A.pcol=d=>updateColorPreview(d.k,rgbOf(d.h));
 A.grad=()=>{
-  if(!TEMP_CFG)TEMP_CFG=JSON.parse(JSON.stringify(S.cfg));
+  if(!TEMP_CFG)TEMP_CFG=themePick(S.cfg);
   TEMP_CFG.grad=!TEMP_CFG.grad;
   if(!TEMP_CFG.bg2)TEMP_CFG.bg2=[...DEF.bg2];
   applyCfg(TEMP_CFG);
   render();
 };
 A.cfgreset=()=>{
-  TEMP_CFG=JSON.parse(JSON.stringify(S.cfg));
-  delete TEMP_CFG.bg;
-  delete TEMP_CFG.bg2;
-  delete TEMP_CFG.tx;
-  TEMP_CFG.grad=false;
+  TEMP_CFG={ bg:null, bg2:null, tx:null, grad:false };
   applyCfg(TEMP_CFG);
   render();
   toast('색상을 기본값으로 되돌렸어요. 저장을 눌러주세요.');
 };
 A.cfgsave=()=>{
   if(TEMP_CFG){
-    S.cfg=Object.assign(S.cfg,TEMP_CFG);
+    if(TEMP_CFG.bg) S.cfg.bg=[...TEMP_CFG.bg]; else delete S.cfg.bg;
+    if(TEMP_CFG.bg2) S.cfg.bg2=[...TEMP_CFG.bg2]; else delete S.cfg.bg2;
+    if(TEMP_CFG.tx) S.cfg.tx=[...TEMP_CFG.tx]; else delete S.cfg.tx;
+    S.cfg.grad=!!TEMP_CFG.grad;
     TEMP_CFG=null;
     save();
     applyCfg();
@@ -680,29 +717,41 @@ A.cfgcancel=()=>{
 };
 
 A.fmt2=()=>{S.fmt12=!S.fmt12;save();render()};
-A.lswtog=async()=>{
-  if(isNativeApp() && window.Capacitor && window.Capacitor.isPluginAvailable('LocalNotifications')){
+A.lswtog=()=>{
+  if(!TEMP_LOCK)TEMP_LOCK=lockPick(S.cfg);
+  TEMP_LOCK.lockScreenShow = TEMP_LOCK.lockScreenShow === false;
+  render();
+};
+A.lswcol=d=>{
+  if(!TEMP_LOCK)TEMP_LOCK=lockPick(S.cfg);
+  TEMP_LOCK.lockScreenColor = d.c || 'theme';
+  render();
+};
+A.lswhidedone=()=>{
+  if(!TEMP_LOCK)TEMP_LOCK=lockPick(S.cfg);
+  TEMP_LOCK.lockScreenHideDone = !TEMP_LOCK.lockScreenHideDone;
+  render();
+};
+A.lswcancel=()=>{
+  TEMP_LOCK=null;
+  render();
+  toast('잠금화면 설정을 원래대로 되돌렸어요');
+};
+A.lswsave=async()=>{
+  if(!TEMP_LOCK)TEMP_LOCK=lockPick(S.cfg);
+  Object.assign(S.cfg, lockPick(TEMP_LOCK));
+  S.cfg.lockScreenV321 = true;
+  TEMP_LOCK = null;
+  if(S.cfg.lockScreenShow && isNativeApp() && window.Capacitor && window.Capacitor.isPluginAvailable('LocalNotifications')){
     const { LocalNotifications } = window.Capacitor.Plugins;
     try{
       const perm = await LocalNotifications.checkPermissions();
       if(perm.display !== 'granted') await LocalNotifications.requestPermissions();
     }catch(e){}
   }
-  S.cfg.lockScreenShow = S.cfg.lockScreenShow === false;
   save();
   render();
-  toast(S.cfg.lockScreenShow ? '잠금화면 메모·일정 표시가 켜졌어요' : '잠금화면 표시가 꺼졌어요');
-};
-A.lswcol=d=>{
-  S.cfg.lockScreenColor = d.c || 'theme';
-  save();
-  render();
-  toast('잠금화면 색상을 변경했어요');
-};
-A.lswhidedone=()=>{
-  S.cfg.lockScreenHideDone = !S.cfg.lockScreenHideDone;
-  save();
-  render();
+  toast(S.cfg.lockScreenShow ? '잠금화면 설정이 저장·반영되었어요 🔒' : '잠금화면 표시가 꺼짐 상태로 저장되었어요');
 };
 A.lunartog=()=>{
   S.cfg.showLunar = S.cfg.showLunar === false;
@@ -1080,14 +1129,17 @@ A.closeupdmodal=()=>{
 document.addEventListener('change', e => {
   const id = e.target && e.target.id;
   if (id === 'lsw-filter') {
-    S.cfg.lockScreenFilter = e.target.value || 'selected';
-    save(); render(); toast('잠금화면 표시 대상을 변경했어요');
+    if(!TEMP_LOCK)TEMP_LOCK=lockPick(S.cfg);
+    TEMP_LOCK.lockScreenFilter = e.target.value || 'selected';
+    render();
   } else if (id === 'lsw-shape') {
-    S.cfg.lockScreenShape = e.target.value || 'circle';
-    save(); render(); toast('잠금화면 모양을 변경했어요');
+    if(!TEMP_LOCK)TEMP_LOCK=lockPick(S.cfg);
+    TEMP_LOCK.lockScreenShape = e.target.value || 'circle';
+    render();
   } else if (id === 'lsw-content') {
-    S.cfg.lockScreenContent = e.target.value || 'title_detail';
-    save(); render(); toast('잠금화면 표시 형식을 변경했어요');
+    if(!TEMP_LOCK)TEMP_LOCK=lockPick(S.cfg);
+    TEMP_LOCK.lockScreenContent = e.target.value || 'title_detail';
+    render();
   }
 });
 

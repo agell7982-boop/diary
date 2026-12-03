@@ -97,7 +97,8 @@ let S = {
     lockScreenColor: 'theme',
     lockScreenShape: 'circle',
     lockScreenContent: 'title_detail',
-    lockScreenHideDone: false,
+    lockScreenHideDone: true,
+    lockScreenV321: true,
     alarmSound: 'chime',
     alarmVol: 80,
     bgKeepAlive: true
@@ -115,12 +116,18 @@ function load() {
       if (!S.cfg) S.cfg = {};
       if (S.cfg.lock === undefined) S.cfg.lock = true;
       if (S.cfg.showLunar === undefined) S.cfg.showLunar = true;
+      if (!S.cfg.lockScreenV321) {
+        S.cfg.lockScreenFilter = 'selected';
+        if (S.cfg.lockScreenShow === undefined) S.cfg.lockScreenShow = true;
+        if (S.cfg.lockScreenHideDone === undefined) S.cfg.lockScreenHideDone = true;
+        S.cfg.lockScreenV321 = true;
+      }
       if (S.cfg.lockScreenShow === undefined) S.cfg.lockScreenShow = true;
       if (!S.cfg.lockScreenFilter) S.cfg.lockScreenFilter = 'selected';
       if (!S.cfg.lockScreenColor) S.cfg.lockScreenColor = 'theme';
       if (!S.cfg.lockScreenShape) S.cfg.lockScreenShape = 'circle';
       if (!S.cfg.lockScreenContent) S.cfg.lockScreenContent = 'title_detail';
-      if (S.cfg.lockScreenHideDone === undefined) S.cfg.lockScreenHideDone = false;
+      if (S.cfg.lockScreenHideDone === undefined) S.cfg.lockScreenHideDone = true;
     }
   } catch(e) {}
 }
@@ -184,7 +191,7 @@ function syncWidgetData() {
 
     const cfg = S.cfg || {};
     const lFilter = cfg.lockScreenFilter || 'selected';
-    const hideDone = !!cfg.lockScreenHideDone;
+    const hideDone = cfg.lockScreenHideDone !== false;
     const pinnedAll = (S.items || [])
       .filter(i => !!i.lockScreen)
       .slice()
@@ -250,6 +257,7 @@ function syncWidgetData() {
       items,
       lockItems,
       lockScreenEnabled,
+      lockScreenHideDone: hideDone,
       lockScreenColor,
       lockScreenShape,
       lockScreenContent,
@@ -365,9 +373,9 @@ function shift(k, n) {
   return ymd(d);
 }
 const ITEM_KINDS = {
-  event:   { label: '일정', placeholder: '일정을 적어요 (눌러서 글쓰기)', cls: 'ev', color: 'var(--ev)' },
-  thought: { label: '생각', placeholder: '생각을 적어요 (눌러서 글쓰기)', cls: 'th', color: 'var(--th)' },
-  memo:    { label: '메모', placeholder: '메모를 적어요 (눌러서 글쓰기)', cls: 'mm', color: 'var(--mm)' }
+  event:   { label: '일정', placeholder: '일정을 적어요 (눌러서 글쓰기)', cls: 'k-ev', color: 'var(--ev)' },
+  thought: { label: '생각', placeholder: '생각을 적어요 (눌러서 글쓰기)', cls: 'k-th', color: 'var(--th)' },
+  memo:    { label: '메모', placeholder: '메모를 적어요 (눌러서 글쓰기)', cls: 'k-mm', color: 'var(--mm)' }
 };
 const kindOf = k => ITEM_KINDS[k] || ITEM_KINDS.event;
 

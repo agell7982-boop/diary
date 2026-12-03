@@ -272,7 +272,7 @@ async function runTest() {
   `, ctx);
 
   console.log('\n--- 6. SETTINGS & NATIVE LOGIN UI ---');
-  vm.runInContext(`
+  await vm.runInContext(`(async () => {
     SY.ready = true;
     A.tab({ t: '설정' });
     console.log('Native isNativeApp():', isNativeApp());
@@ -288,24 +288,29 @@ async function runTest() {
     const cardHtmlWeb = accCardHTML();
     console.log('Web accCardHTML contains [Google로 간편 로그인]:', cardHtmlWeb.includes('Google로 간편 로그인'));
 
-    // Test Schedule Kind & Lockscreen Selection + Dots
+    // Test Schedule Kind & Lockscreen Selection + Dots + Popup Reset
     console.log("=== SCHEDULE KIND & LOCKSCREEN TEST ===");
     A.kindtog();
+    if (!KIND_POP) throw new Error('KIND_POP did not open');
+    A.open({ id: S.items[0].id });
+    if (KIND_POP) throw new Error('KIND_POP stayed open after entering item sheet');
+    closeSheet();
+    A.kindtog();
     A.setkind({ k: 'memo' });
-    if (DR.kind !== 'memo') throw new Error('Kind selection failed');
+    if (DR.kind !== 'memo' || KIND_POP) throw new Error('Kind selection failed');
     const bar = barHTML();
-    if (!bar.includes('data-a="new"') || !bar.includes('ib-write')) throw new Error('Bottom bar should open full write sheet');
+    if (!bar.includes('data-a="new"') || !bar.includes('ib-write') || !bar.includes('kind-dot k-mm')) throw new Error('Bottom bar invalid');
     addItem({ date: sel, kind: 'thought', lockScreen: true, title: '테스트 생각', detail: '생각 본문' });
     addItem({ date: sel, kind: 'memo', lockScreen: true, title: '테스트 메모', detail: '메모 본문' });
     const dotsUn = dotsFor(sel);
-    if (!dotsUn.includes('class="ev dn"') || !dotsUn.includes('class="th"') || !dotsUn.includes('class="mm"')) {
+    if (!dotsUn.includes('class="k-ev dn"') || !dotsUn.includes('class="k-th"') || !dotsUn.includes('class="k-mm"')) {
       throw new Error('Calendar dots missing kind classes: ' + dotsUn);
     }
     const listHtml = itemsListHTML();
     if (listHtml.includes('kind-tag')) throw new Error('Old rectangular kind-tag should not appear in list');
-    if (!listHtml.includes('ck th') || !listHtml.includes('ck mm')) throw new Error('Circle kind classes missing on checklist');
+    if (!listHtml.includes('ck k-th') || !listHtml.includes('ck k-mm')) throw new Error('Circle kind classes missing on checklist');
     A.done({ id: S.items.find(x => x.kind === 'memo').id });
-    if (!dotsFor(sel).includes('class="mm dn"')) throw new Error('Done state dot class missing');
+    if (!dotsFor(sel).includes('class="k-mm dn"')) throw new Error('Done state dot class missing');
 
     openSheet(null, 'new');
     if (!T.full) throw new Error('Full sheet did not open');
@@ -315,19 +320,27 @@ async function runTest() {
     if (T.kind !== 'memo' || !T.lockScreen) throw new Error('Sheet vertical kind or lock toggle failed');
     closeSheet();
 
-    // Test Theme & Lockscreen Settings
+    // Test Separated Lockscreen Card & Save Isolation
     console.log("=== THEME & LOCKSCREEN SETTINGS TEST ===");
     SET_SEC_OPEN.theme = true;
+    SET_SEC_OPEN.lockscreen = true;
     const setView = setHTML();
-    if (!setView.includes('화면 테마 & 잠금화면 표시')) throw new Error('Settings theme & lockscreen card title missing');
+    if (!setView.includes('🎨 화면 테마 & 색상') || !setView.includes('🔒 잠금화면 표시 설정')) {
+      throw new Error('Separated theme / lockscreen cards missing');
+    }
     if (setView.includes('하루 일정 조절 알림')) throw new Error('Removed daily routine card still present in settings');
-    A.lswcol({ c: '#D49B00' });
-    if (S.cfg.lockScreenColor !== '#D49B00') throw new Error('Lockscreen color update failed');
-    A.lswhidedone();
-    if (S.cfg.lockScreenHideDone !== true) throw new Error('Lockscreen hideDone toggle failed');
-    A.lswhidedone();
+    await A.lswcol({ c: '#D49B00' });
+    await A.lswhidedone(); // true -> false
+    await A.lswsave();
+    if (S.cfg.lockScreenColor !== '#D49B00' || S.cfg.lockScreenHideDone !== false) throw new Error('Lockscreen save failed');
+    A.preset({ i: 0 });
+    A.cfgsave(); // Theme save must NOT overwrite lockscreen settings!
+    if (S.cfg.lockScreenColor !== '#D49B00' || S.cfg.lockScreenHideDone !== false) throw new Error('Theme save clobbered lockscreen config');
+    await A.lswhidedone(); // back to true
+    await A.lswsave();
     SET_SEC_OPEN.theme = false;
-  `, ctx);
+    SET_SEC_OPEN.lockscreen = false;
+  })()`, ctx);
 
   console.log('\n--- 7. ALARM CHECKS & NATIVE SYNC ---');
   await vm.runInContext(`

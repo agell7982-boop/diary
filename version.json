@@ -1,7 +1,7 @@
 {
-  "version": "3.2.0",
+  "version": "3.2.1",
   "buildDate": "2026-12-03",
-  "releaseNotes": "일정·생각·메모 동그라미 통일(초록·빨강·노랑 / 빈 원·칠한 원), 세로 펼침 목록 통일, 글쓰기 전체 창 바로 열기, 글별 잠금화면 표시 선택 및 화면 테마·잠금화면 색·모양 연동, 하루 일정 조절 알림 제거",
+  "releaseNotes": "메모 둥근 사각 버그 수정(k-mm 클래스 분리), 하단 목록 팝업 자동 닫기, 잠금화면 선택 글만 표시·완료 글 숨기기 수정, 설정 내 잠금화면 설정 카드 분리 및 저장 버튼 추가",
   "apkUrl": "https://github.com/agell7982-boop/diary/raw/main/diary-debug.apk",
   "apkShortUrl": "https://is.gd/mydiaryapk"
 }

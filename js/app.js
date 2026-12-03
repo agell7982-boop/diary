@@ -37,6 +37,7 @@ document.addEventListener('click', e => {
     openExternalUrl(aLink.href);
     return;
   }
+  if (typeof closeKindPopups === 'function') closeKindPopups(e.target);
   const b = e.target.closest('[data-a]');
   if (!b) return;
   if (b.classList.contains('ov') && e.target !== b) return;
@@ -116,10 +117,12 @@ document.addEventListener('click', e => {
 })();
 A.tab=(d, fromBack=false)=>{
   DY=false;
+  if(typeof closeKindPopups==='function')closeKindPopups(null);
   stopAlarmSound();
   if(tab==='기록'&&d.t!=='기록')U=false;
   if(tab==='설정'&&d.t!=='설정'){
     if(TEMP_CFG){TEMP_CFG=null;applyCfg()}
+    if(typeof TEMP_LOCK!=='undefined'&&TEMP_LOCK)TEMP_LOCK=null;
     TEMP_SND=null;
     TEMP_VOL=null;
   }

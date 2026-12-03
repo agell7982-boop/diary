@@ -199,7 +199,7 @@ function drawRep(){
     + `<div class="rw" style="margin-top:14px;align-items:center"><button type="button" class="ch" data-a="rback">목록</button>${R.id ? `<button type="button" class="ch" style="color:var(--no);border-color:color-mix(in srgb,var(--no) 40%,var(--bd))" data-a="rdelcur" data-id="${R.id}">반복 삭제</button>` : ''}<button type="button" class="ch on" style="margin-left:auto" data-a="rsave">저장</button></div>`) + `</div></div>`;
 }
 
-A.rp = () => { R = { mode: 'list' }; drawRep(); };
+A.rp = () => { if (typeof closeKindPopups === 'function') closeKindPopups(null); R = { mode: 'list' }; drawRep(); };
 A.rnew = () => { R = { mode: 'edit', id: null, title: '', time: null, alarm: null, kind: 'wd', days: [0, 1, 2, 3, 4, 5, 6], every: 2, start: ymd(new Date()), detail: '', msg: '' }; drawRep(); };
 A.redit = d => {
   const r = S.reps.find(x => String(x.id) === String(d.id));

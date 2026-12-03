@@ -612,6 +612,8 @@ public class DiaryAlarmPlugin extends Plugin {
             JSArray lockItems = call.getArray("lockItems");
             Boolean lockEnabledObj = call.getBoolean("lockScreenEnabled", false);
             boolean lockScreenEnabled = lockEnabledObj != null && lockEnabledObj;
+            Boolean lockHideDoneObj = call.getBoolean("lockScreenHideDone", true);
+            boolean lockScreenHideDone = lockHideDoneObj == null || lockHideDoneObj;
             String lockScreenColor = call.getString("lockScreenColor", "#46688F");
             String lockScreenShape = call.getString("lockScreenShape", "circle");
             String lockScreenContent = call.getString("lockScreenContent", "title_detail");
@@ -626,6 +628,7 @@ public class DiaryAlarmPlugin extends Plugin {
                     .putString("items", items != null ? items.toString() : "[]")
                     .putString("lockItems", lockItems != null ? lockItems.toString() : "[]")
                     .putBoolean("lockScreenEnabled", lockScreenEnabled)
+                    .putBoolean("lockScreenHideDone", lockScreenHideDone)
                     .putString("lockScreenColor", lockScreenColor != null ? lockScreenColor : "#46688F")
                     .putString("lockScreenShape", lockScreenShape != null ? lockScreenShape : "circle")
                     .putString("lockScreenContent", lockScreenContent != null ? lockScreenContent : "title_detail")

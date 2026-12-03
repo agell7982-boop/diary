@@ -260,6 +260,7 @@ public class DiaryWidgetProvider extends AppWidgetProvider {
 
             String lockJson = prefs.getString("lockItems", "[]");
             String ddayStr = prefs.getString("dday", "");
+            boolean hideDone = prefs.getBoolean("lockScreenHideDone", true);
             int accentColor = safeColor(prefs.getString("lockScreenColor", "#46688F"), "#46688F");
             String shape = prefs.getString("lockScreenShape", "circle");
             String contentMode = prefs.getString("lockScreenContent", "title_detail");
@@ -278,6 +279,7 @@ public class DiaryWidgetProvider extends AppWidgetProvider {
                     String title = o.optString("title", "");
                     String detail = o.optString("detail", "");
                     boolean done = o.optBoolean("done", false);
+                    if (hideDone && done) continue;
                     if (title.isEmpty()) continue;
 
                     String bullet = bulletFor(kind, shape, done);
