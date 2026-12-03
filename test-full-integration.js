@@ -236,17 +236,6 @@ async function runTest() {
     console.log('Sheet opened for item, T.title:', T.title);
     closeSheet();
     console.log('Sheet closed, T is null:', T === null);
-    addItem({ date: sel, kind: 'thought', title: '테스트 생각 1', time: null, alarm: null });
-    addItem({ date: sel, kind: 'memo', title: '테스트 메모 1', time: null, alarm: null });
-    const dotsHtml = dotsFor(sel);
-    if (!dotsHtml.includes('class="th"') || !dotsHtml.includes('class="mm"')) {
-      throw new Error('Calendar dots missing thought/memo color classes: ' + dotsHtml);
-    }
-    console.log('Kind colored calendar dots verified:', dotsHtml);
-    A.kindtog();
-    A.setkind({ k: 'memo' });
-    if (DR.kind !== 'memo') throw new Error('Kind dropdown selection failed');
-    console.log('Kind dropdown selection verified: memo');
   `, ctx);
 
   console.log('\n--- 4. CALENDAR (달력) ACTIONS ---');
@@ -298,6 +287,16 @@ async function runTest() {
     console.log('Web mode isNativeApp():', isNativeApp());
     const cardHtmlWeb = accCardHTML();
     console.log('Web accCardHTML contains [Google로 간편 로그인]:', cardHtmlWeb.includes('Google로 간편 로그인'));
+
+    // Test Daily Routine Reminder
+    console.log("=== DAILY ROUTINE REMINDER TEST ===");
+    console.log('Daily Routine initial enabled:', S.cfg.dailyRoutine.enabled);
+    A.drtog();
+    console.log('Daily Routine after drtog:', S.cfg.dailyRoutine.enabled);
+    A.drsave();
+    console.log('Daily Routine after drsave:', S.cfg.dailyRoutine.time, S.cfg.dailyRoutine.msg);
+    A.drtest();
+    console.log('Daily Routine drtest triggered successfully');
   `, ctx);
 
   console.log('\n--- 7. ALARM CHECKS & NATIVE SYNC ---');

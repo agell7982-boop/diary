@@ -25,6 +25,43 @@ function showAlarmModal(title,sub,detail){
   }
 }
 
+function showDailyRoutineModal(title, msg, time){
+  const exist=document.getElementById('alarm-dialog');
+  if(exist){ if(typeof exist.remove==='function') exist.remove(); else if(exist.parentNode) exist.parentNode.removeChild(exist); }
+  const div=document.createElement('div');
+  div.id='alarm-dialog';
+  div.className='ov';
+  div.style.zIndex='40';
+  div.innerHTML=`<div class="sh" style="padding:24px 20px;text-align:center">
+    <div style="font-size:48px;line-height:1;margin:0 auto 10px">📋</div>
+    <b style="font-size:18px;display:block;margin-bottom:4px">${esc(title)}</b>
+    <p class="mu" style="margin:4px 0 12px">매일 ${fmtTime(time)} 정기 알림</p>
+    <div style="background:var(--bg);border:1px solid var(--bd);padding:14px 16px;border-radius:14px;font-size:14px;line-height:1.5;margin:8px 0 16px;text-align:left;white-space:pre-wrap;font-weight:500;">${esc(msg)}</div>
+    <div class="rw" style="gap:8px">
+      <button class="ch pr" style="flex:1" id="daily-goto-today">오늘 일정 보러가기 📝</button>
+      <button class="ch" id="alarm-ok-btn">닫기</button>
+    </div>
+  </div>`;
+  document.body.appendChild(div);
+  const btnGoto = div.querySelector('#daily-goto-today');
+  if (btnGoto) {
+    btnGoto.onclick = () => {
+      div.remove();
+      stopAlarmSound();
+      if (typeof A.tab === 'function') {
+        A.tab({ t: '일정' });
+      }
+    };
+  }
+  const btnOk2 = div.querySelector('#alarm-ok-btn');
+  if (btnOk2) {
+    btnOk2.onclick = () => {
+      div.remove();
+      stopAlarmSound();
+    };
+  }
+}
+
 function triggerAlarm(item, isRep){
   playAlarmSound(S.cfg.alarmSound||'chime');
   const offsetStr=item.alarm===0?'정시':item.alarm+'분 전';
@@ -51,6 +88,32 @@ function triggerAlarm(item, isRep){
     }
   }
   showAlarmModal(item.title,subText,item.detail);
+}
+
+function triggerDailyRoutineAlarm(dr){
+  playAlarmSound(S.cfg.alarmSound||'chime');
+  const title=dr.title||'하루 일정 조절 알림';
+  const bodyText=dr.msg||'오늘의 일정을 확인하고 하루 계획을 조절해 보세요! 📝';
+
+  if("Notification" in window && Notification.permission==='granted'){
+    const notiOpts={
+      body:bodyText,
+      icon:'icon-192.png',
+      badge:'favicon.png',
+      tag:`diary_daily_routine_${Date.now()}`,
+      vibrate:[500,200,500,200,500],
+      requireInteraction:true,
+      data:{url:'./index.html',tab:'일정'}
+    };
+    if(window.SW_REG && window.SW_REG.showNotification){
+      window.SW_REG.showNotification(`[${title}] 📋`, notiOpts).catch(()=>{
+        try{new Notification(`[${title}] 📋`, notiOpts);}catch(e){}
+      });
+    }else{
+      try{new Notification(`[${title}] 📋`, notiOpts);}catch(e){}
+    }
+  }
+  showDailyRoutineModal(title, bodyText, dr.time);
 }
 
 function parseAlarmDateTime(dateStr, timeStr){
@@ -108,6 +171,18 @@ function checkAlarms(){
       updateBgKeepAlive();
     }
   });
+
+  // 3) 하루 일정 조절 알림 (데일리 루틴 알림)
+  const dr=S.cfg && S.cfg.dailyRoutine;
+  if(dr && dr.enabled && dr.time){
+    const drDateTime=parseAlarmDateTime(td, dr.time);
+    const key=`daily_routine_${td}_${dr.time}`;
+    if(!isNaN(drDateTime) && now >= drDateTime && now < (drDateTime + 300000) && !fired[key]){
+      markAlarmFired(key);
+      triggerDailyRoutineAlarm(dr);
+      updateBgKeepAlive();
+    }
+  }
 }
 
 async function requestAlarmPermission(){
@@ -219,6 +294,26 @@ function collectUpcomingAlarms(daysAhead){
     });
   }
 
+  // 3) 하루 일정 조절 알림 (데일리 루틴)
+  const dr = S.cfg && S.cfg.dailyRoutine;
+  if (dr && dr.enabled && dr.time) {
+    for (let d = 0; d < dayCount; d++) {
+      const td = ymd(new Date(now + d * 864e5));
+      const drDateTime = parseAlarmDateTime(td, dr.time);
+      const key = `daily_routine_${td}_${dr.time}`;
+      if (!isNaN(drDateTime) && drDateTime > now && drDateTime < maxFuture && !fired[key]) {
+        list.push({
+          id: makeAlarmId(key),
+          key,
+          triggerAt: drDateTime,
+          title: `[${dr.title || '하루 일정 조절 알림'}] 📋`,
+          body: dr.msg || '오늘의 일정을 확인하고 하루 계획을 조절해 보세요! 📝',
+          isDailyRoutine: true
+        });
+      }
+    }
+  }
+
   return list;
 }
 
@@ -270,7 +365,10 @@ function initNativeAlarmListeners(){
     if (!data) return;
     if (data.key) markAlarmFired(data.key);
     stopAlarmSound();
-    if (data.title) {
+    if (data.isDailyRoutine) {
+      const dr = S.cfg && S.cfg.dailyRoutine ? S.cfg.dailyRoutine : { time: '08:30', title: '하루 일정 조절 알림', msg: data.body };
+      showDailyRoutineModal(data.title || dr.title || '하루 일정 조절 알림', data.body || dr.msg || '', dr.time || '08:30');
+    } else if (data.title) {
       showAlarmModal(data.title, data.body || '', '');
     }
   });

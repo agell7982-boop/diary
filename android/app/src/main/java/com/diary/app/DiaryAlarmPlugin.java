@@ -609,8 +609,6 @@ public class DiaryAlarmPlugin extends Plugin {
         try {
             String date = call.getString("date", "");
             JSArray items = call.getArray("items");
-            JSArray lockItems = call.getArray("lockItems");
-            boolean lockScreenEnabled = call.getBoolean("lockScreenEnabled", false);
             String bgColor = call.getString("bgColor", "#FAF8F4");
             String txColor = call.getString("txColor", "#2B2A27");
             String dday = call.getString("dday", "");
@@ -620,8 +618,6 @@ public class DiaryAlarmPlugin extends Plugin {
             prefs.edit()
                     .putString("date", date != null ? date : "")
                     .putString("items", items != null ? items.toString() : "[]")
-                    .putString("lockItems", lockItems != null ? lockItems.toString() : "[]")
-                    .putBoolean("lockScreenEnabled", lockScreenEnabled)
                     .putString("bgColor", bgColor != null ? bgColor : "#FAF8F4")
                     .putString("txColor", txColor != null ? txColor : "#2B2A27")
                     .putString("dday", dday != null ? dday : "")
