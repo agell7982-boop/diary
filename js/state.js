@@ -92,18 +92,14 @@ let S = {
   cfg: {
     lock: true,
     showLunar: true,
+    lockScreenShow: false,
+    lockScreenFilter: 'all',
     alarmSound: 'chime',
     alarmVol: 80,
-    bgKeepAlive: true,
-    dailyRoutine: {
-      enabled: false,
-      time: '08:30',
-      title: '하루 일정 조절 알림',
-      msg: '오늘의 일정을 확인하고 하루 계획을 조절해 보세요! 📝'
-    }
+    bgKeepAlive: true
   }
 };
-let DR = { title: '', time: null, alarm: null };
+let DR = { title: '', kind: 'event', time: null, alarm: null };
 
 function load() {
   try {
@@ -115,14 +111,8 @@ function load() {
       if (!S.cfg) S.cfg = {};
       if (S.cfg.lock === undefined) S.cfg.lock = true;
       if (S.cfg.showLunar === undefined) S.cfg.showLunar = true;
-      if (!S.cfg.dailyRoutine) {
-        S.cfg.dailyRoutine = {
-          enabled: false,
-          time: '08:30',
-          title: '하루 일정 조절 알림',
-          msg: '오늘의 일정을 확인하고 하루 계획을 조절해 보세요! 📝'
-        };
-      }
+      if (S.cfg.lockScreenShow === undefined) S.cfg.lockScreenShow = false;
+      if (!S.cfg.lockScreenFilter) S.cfg.lockScreenFilter = 'all';
     }
   } catch(e) {}
 }
@@ -140,6 +130,8 @@ function syncWidgetData() {
 
     const td = ymd(new Date());
     const evs = itemsOn(td).map(i => ({
+      kind: i.kind || 'event',
+      kindLabel: kindOf(i.kind).label,
       time: fmtTime(i.time),
       sort: i.time || '99:99',
       title: i.title || '',
@@ -149,6 +141,8 @@ function syncWidgetData() {
       if (!repOn(r, td)) return;
       if (S.skip && S.skip[td + '|' + r.id]) return;
       evs.push({
+        kind: 'event',
+        kindLabel: '일정',
         time: fmtTime(r.time),
         sort: r.time || '99:99',
         title: r.title || '',
@@ -158,11 +152,19 @@ function syncWidgetData() {
     evs.sort((a, b) => a.sort.localeCompare(b.sort));
     const items = evs.map(({ time, title, done }) => ({ time, title, done }));
 
+    const lFilter = (S.cfg && S.cfg.lockScreenFilter) || 'all';
+    const lockItems = evs.filter(x => {
+      if (lFilter === 'memo_thought') return x.kind === 'memo' || x.kind === 'thought';
+      if (lFilter === 'event') return x.kind === 'event';
+      return true;
+    }).map(({ kindLabel, time, title, done }) => ({ kindLabel, time, title, done }));
+    const lockScreenEnabled = !!(S.cfg && S.cfg.lockScreenShow);
+
     const bgColor = rgbArrToHex(S.cfg && S.cfg.bg, '#FAF8F4');
     const txColor = rgbArrToHex(S.cfg && S.cfg.tx, '#2B2A27');
     const nd = typeof nearestDday === 'function' ? nearestDday() : null;
-    const dday = nd ? `⏳ ${nd.title} ${nd.label}` : '';
-    da.updateWidget({ date: td, items, bgColor, txColor, dday }).catch(() => {});
+    const dday = nd ? `${nd.title} ${nd.label}` : '';
+    da.updateWidget({ date: td, items, lockItems, lockScreenEnabled, bgColor, txColor, dday }).catch(() => {});
   } catch (e) {}
 }
 
@@ -271,11 +273,21 @@ function shift(k, n) {
   return ymd(d);
 }
 const star = c => `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" style="vertical-align:-1px"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" fill="${c}"/></svg>`;
+const ITEM_KINDS = {
+  event:   { label: '일정', placeholder: '일정을 적어요', cls: 'ev', color: 'var(--ac)' },
+  thought: { label: '생각', placeholder: '떠오른 생각을 적어요', cls: 'th', color: '#8E7CC3' },
+  memo:    { label: '메모', placeholder: '기억할 메모를 적어요', cls: 'mm', color: '#E09A44' }
+};
+const kindOf = k => ITEM_KINDS[k] || ITEM_KINDS.event;
+
 function dotsFor(k) {
   const it = itemsOn(k);
   if (!it.length) return '';
-  if (it.length >= 5) return star(it.every(i => i.done) ? 'var(--ok)' : 'var(--no)');
-  return it.slice(0, 4).map(i => `<i class="${i.done ? 'y' : 'n'}"></i>`).join('');
+  if (it.length >= 5) return star(it.every(i => i.done) ? 'var(--ok)' : 'var(--ac)');
+  return it.slice(0, 4).map(i => {
+    const kd = kindOf(i.kind);
+    return `<i class="${kd.cls}${i.done ? ' dn' : ''}"></i>`;
+  }).join('');
 }
 
 function repOn(r, k) {

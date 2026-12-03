@@ -47,7 +47,10 @@ function listHTML(){ return itemsListHTML() + repListHTML(); }
 function itemsListHTML(){
   const it = itemsOn(sel);
   if (!it.length) return '<p class="mu" style="margin:' + (tab === '일정' ? '24px 0 0' : '8px 0 4px') + '">' + (tab === '일정' ? '이 날은 비어 있어요. 아래에 적어 보세요.' : '등록된 일정이 없어요.') + '</p>';
-  return it.map(i => `<div class="r"><button class="ck${i.done?' dn':''}" role="checkbox" aria-checked="${i.done}" aria-label="완료 표시" data-a="done" data-id="${i.id}"></button><button class="rb" data-a="open" data-id="${i.id}"><span class="mu tm">${fmtTime(i.time)}</span><span class="ti${i.done?' dd':''}">${esc(i.title)}</span><span class="mu" style="display:inline-flex;align-items:center;gap:4px">${i.detail?'메모 ':''}${i.alarm!==null?(typeof ICO!=='undefined'?ICO.alarm:'⏰'):''}</span></button><button class="rd" data-a="rm" data-id="${i.id}" aria-label="삭제">삭제</button></div>`).join('');
+  return it.map(i => {
+    const kd = typeof kindOf === 'function' ? kindOf(i.kind) : { label: '일정', cls: 'ev' };
+    return `<div class="r"><button class="ck${i.done?' dn':''}" role="checkbox" aria-checked="${i.done}" aria-label="완료 표시" data-a="done" data-id="${i.id}"></button><button class="rb" data-a="open" data-id="${i.id}"><span class="mu tm">${fmtTime(i.time)}</span><span class="kind-tag ${kd.cls}">${kd.label}</span><span class="ti${i.done?' dd':''}">${esc(i.title)}</span><span class="mu" style="display:inline-flex;align-items:center;gap:4px">${i.detail?'메모 ':''}${i.alarm!==null?(typeof ICO!=='undefined'?ICO.alarm:'⏰'):''}</span></button><button class="rd" data-a="rm" data-id="${i.id}" aria-label="삭제">삭제</button></div>`;
+  }).join('');
 }
 
 A.done = d => { const i = S.items.find(x => x.id === d.id); updItem(d.id, { done: !i.done }); render(); };
@@ -66,17 +69,28 @@ function removeWithUndo(id){
 }
 A.rm = d => removeWithUndo(d.id);
 
-/* 3. 하단 입력줄 */
+/* 3. 하단 입력줄 (일정/생각/메모 세로 펼침 메뉴 포함) */
+let KIND_POP = false;
 function barHTML(){
-  return `<div class="ib"><input id="ti" placeholder="일정을 적어요" value="${esc(DR.title)}" aria-label="일정 입력" enterkeyhint="done"><button class="cb" data-a="dt">${DR.time?fmtTime(DR.time):'시간'}</button><button class="cb" data-a="rp">반복</button><button class="ad" data-a="new" aria-label="자세히 쓰기로 추가">+</button></div>`;
+  const k = DR.kind || 'event';
+  const kd = typeof kindOf === 'function' ? kindOf(k) : { label: '일정', placeholder: '일정을 적어요', cls: 'ev' };
+  const pop = KIND_POP ? `<div class="kind-pop" role="menu" aria-label="목록 선택">${['event','thought','memo'].map(v=>{
+    const m = kindOf(v);
+    return `<button type="button" class="kind-opt${k===v?' on':''}" data-a="setkind" data-k="${v}"><span class="kind-dot ${m.cls}"></span><span>${m.label}</span></button>`;
+  }).join('')}</div>` : '';
+  return `<div class="ib">${pop}<button type="button" class="kind-btn" data-a="kindtog" aria-expanded="${KIND_POP}"><span class="kind-dot ${kd.cls}"></span><span>${kd.label}</span>${typeof ICO!=='undefined'?ICO.chevU:''}</button><input id="ti" placeholder="${kd.placeholder}" value="${esc(DR.title)}" aria-label="입력" enterkeyhint="done"><button class="cb" data-a="dt">${DR.time?fmtTime(DR.time):'시간'}</button><button class="cb" data-a="rp">반복</button><button class="ad" data-a="new" aria-label="자세히 쓰기로 추가">+</button></div>`;
 }
-A.dt = () => openSheet(null, 'time');
-A.new = () => openSheet(null, 'new');
+A.kindtog = () => { KIND_POP = !KIND_POP; render(); };
+A.setkind = d => { DR.kind = d.k || 'event'; KIND_POP = false; render(); const e = document.getElementById('ti'); if (e) e.focus(); };
+A.dt = () => { KIND_POP = false; openSheet(null, 'time'); };
+A.new = () => { KIND_POP = false; openSheet(null, 'new'); };
 A.add = () => {
   const t = DR.title.trim();
   if (!t) { const e = document.getElementById('ti'); if (e) e.focus(); return; }
-  addItem({ date: sel, title: t, time: DR.time, alarm: DR.alarm });
-  DR = { title: '', time: null, alarm: null };
+  const keepKind = DR.kind || 'event';
+  addItem({ date: sel, kind: keepKind, title: t, time: DR.time, alarm: DR.alarm });
+  DR = { title: '', kind: keepKind, time: null, alarm: null };
+  KIND_POP = false;
   render();
 };
 document.addEventListener('input', e => { if (e.target.id === 'ti') DR.title = e.target.value; });
@@ -88,6 +102,7 @@ function openSheet(id, mode){
   T = {
     id: id || null,
     full: !!(i || mode === 'new'),
+    kind: i ? (i.kind || 'event') : (DR.kind || 'event'),
     title: i ? i.title : (mode === 'new' ? DR.title : ''),
     detail: i ? (i.detail || '') : '',
     time: i ? i.time : DR.time,
@@ -299,8 +314,9 @@ function initWheelPicker(){
 
 function drawSheet(){
   if (!SH) return;
+  const curKind = T.kind || 'event';
   SH.innerHTML = `<div class="ov" data-a="ovx"><div class="sh" role="dialog" aria-modal="true" aria-label="시간과 알람">`
-    + (T.full ? `${S.reps.length?'<p class="mu" style="margin:0 0 4px">반복 틀</p><div class="rw" style="flex-wrap:wrap">'+S.reps.map(r=>`<button class="ch" data-a="tpl" data-id="${r.id}">${esc(r.title)}</button>`).join('')+'</div>':''}<label class="mu" for="q-t">제목</label><input id="q-t" class="in" value="${esc(T.title)}"><label class="mu" for="q-d">자세히 쓰기</label><textarea id="q-d" class="in" rows="5" placeholder="이 일정에 대해 자유롭게 적어 보세요">${esc(T.detail)}</textarea>` : '')
+    + (T.full ? `<label class="mu">목록 분류</label><div class="rw" style="gap:6px;margin:4px 0 10px">${['event','thought','memo'].map(v=>{const m=kindOf(v);return `<button type="button" class="ch${curKind===v?' on':''}" data-a="tkind" data-k="${v}" style="flex:1;display:inline-flex;align-items:center;justify-content:center;gap:5px"><span class="kind-dot ${m.cls}"></span>${m.label}</button>`;}).join('')}</div>${S.reps.length?'<p class="mu" style="margin:0 0 4px">반복 틀</p><div class="rw" style="flex-wrap:wrap">'+S.reps.map(r=>`<button class="ch" data-a="tpl" data-id="${r.id}">${esc(r.title)}</button>`).join('')+'</div>':''}<label class="mu" for="q-t">제목</label><input id="q-t" class="in" value="${esc(T.title)}"><label class="mu" for="q-d">자세히 쓰기</label><textarea id="q-d" class="in" rows="5" placeholder="자유롭게 적어 보세요">${esc(T.detail)}</textarea>` : '')
     + `<label class="mu">시간 설정 (직접 쓰거나 위아래로 드래그)</label>`
     + wheelPickerHTML()
     + `<div class="rw" style="margin-bottom:8px"><button class="ch" data-a="fmt">${S.fmt12?'오전·오후 표기':'24시간 표기'}</button></div>`
@@ -329,6 +345,15 @@ if (SH) {
   });
 }
 
+A.tkind = d => {
+  if (!T) return;
+  T.kind = d.k || 'event';
+  if (SH) {
+    SH.querySelectorAll('[data-a="tkind"]').forEach(btn => {
+      btn.classList.toggle('on', btn.dataset.k === T.kind);
+    });
+  }
+};
 A.fmt = () => { S.fmt12 = !S.fmt12; save(); drawSheet(); render(); };
 A.ok = () => {
   if (!T) return;
@@ -338,12 +363,12 @@ A.ok = () => {
   }
   if (T.id) {
     const o = S.items.find(x => x.id === T.id);
-    updItem(T.id, { title: T.title.trim() || o.title, detail: T.detail, time: T.time, alarm: T.alarm });
+    updItem(T.id, { kind: T.kind || 'event', title: T.title.trim() || o.title, detail: T.detail, time: T.time, alarm: T.alarm });
   } else if (T.full) {
     const t = T.title.trim();
     if (!t) { T.msg = '제목을 적어 주세요.'; drawSheet(); return; }
-    addItem({ date: sel, title: t, detail: T.detail, time: T.time, alarm: T.alarm });
-    DR = { title: '', time: null, alarm: null };
+    addItem({ date: sel, kind: T.kind || 'event', title: t, detail: T.detail, time: T.time, alarm: T.alarm });
+    DR = { title: '', kind: T.kind || 'event', time: null, alarm: null };
   } else {
     DR.time = T.time;
     DR.alarm = T.alarm;
