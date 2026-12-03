@@ -609,6 +609,12 @@ public class DiaryAlarmPlugin extends Plugin {
         try {
             String date = call.getString("date", "");
             JSArray items = call.getArray("items");
+            JSArray lockItems = call.getArray("lockItems");
+            Boolean lockEnabledObj = call.getBoolean("lockScreenEnabled", false);
+            boolean lockScreenEnabled = lockEnabledObj != null && lockEnabledObj;
+            String lockScreenColor = call.getString("lockScreenColor", "#46688F");
+            String lockScreenShape = call.getString("lockScreenShape", "circle");
+            String lockScreenContent = call.getString("lockScreenContent", "title_detail");
             String bgColor = call.getString("bgColor", "#FAF8F4");
             String txColor = call.getString("txColor", "#2B2A27");
             String dday = call.getString("dday", "");
@@ -618,6 +624,11 @@ public class DiaryAlarmPlugin extends Plugin {
             prefs.edit()
                     .putString("date", date != null ? date : "")
                     .putString("items", items != null ? items.toString() : "[]")
+                    .putString("lockItems", lockItems != null ? lockItems.toString() : "[]")
+                    .putBoolean("lockScreenEnabled", lockScreenEnabled)
+                    .putString("lockScreenColor", lockScreenColor != null ? lockScreenColor : "#46688F")
+                    .putString("lockScreenShape", lockScreenShape != null ? lockScreenShape : "circle")
+                    .putString("lockScreenContent", lockScreenContent != null ? lockScreenContent : "title_detail")
                     .putString("bgColor", bgColor != null ? bgColor : "#FAF8F4")
                     .putString("txColor", txColor != null ? txColor : "#2B2A27")
                     .putString("dday", dday != null ? dday : "")

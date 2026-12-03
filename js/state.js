@@ -92,18 +92,18 @@ let S = {
   cfg: {
     lock: true,
     showLunar: true,
+    lockScreenShow: true,
+    lockScreenFilter: 'selected',
+    lockScreenColor: 'theme',
+    lockScreenShape: 'circle',
+    lockScreenContent: 'title_detail',
+    lockScreenHideDone: false,
     alarmSound: 'chime',
     alarmVol: 80,
-    bgKeepAlive: true,
-    dailyRoutine: {
-      enabled: false,
-      time: '08:30',
-      title: '하루 일정 조절 알림',
-      msg: '오늘의 일정을 확인하고 하루 계획을 조절해 보세요! 📝'
-    }
+    bgKeepAlive: true
   }
 };
-let DR = { title: '', time: null, alarm: null };
+let DR = { title: '', kind: 'event', lockScreen: false, time: null, alarm: null };
 
 function load() {
   try {
@@ -115,14 +115,12 @@ function load() {
       if (!S.cfg) S.cfg = {};
       if (S.cfg.lock === undefined) S.cfg.lock = true;
       if (S.cfg.showLunar === undefined) S.cfg.showLunar = true;
-      if (!S.cfg.dailyRoutine) {
-        S.cfg.dailyRoutine = {
-          enabled: false,
-          time: '08:30',
-          title: '하루 일정 조절 알림',
-          msg: '오늘의 일정을 확인하고 하루 계획을 조절해 보세요! 📝'
-        };
-      }
+      if (S.cfg.lockScreenShow === undefined) S.cfg.lockScreenShow = true;
+      if (!S.cfg.lockScreenFilter) S.cfg.lockScreenFilter = 'selected';
+      if (!S.cfg.lockScreenColor) S.cfg.lockScreenColor = 'theme';
+      if (!S.cfg.lockScreenShape) S.cfg.lockScreenShape = 'circle';
+      if (!S.cfg.lockScreenContent) S.cfg.lockScreenContent = 'title_detail';
+      if (S.cfg.lockScreenHideDone === undefined) S.cfg.lockScreenHideDone = false;
     }
   } catch(e) {}
 }
@@ -130,6 +128,22 @@ function load() {
 function rgbArrToHex(arr, fallback) {
   if (!Array.isArray(arr) || arr.length < 3) return fallback;
   return '#' + arr.slice(0, 3).map(n => Math.max(0, Math.min(255, Math.round(+n || 0))).toString(16).padStart(2, '0')).join('');
+}
+
+function resolveLockAccentHex(bgArr, cfgColor) {
+  if (cfgColor && cfgColor !== 'theme' && /^#[0-9a-fA-F]{6}$/.test(cfgColor)) return cfgColor;
+  if (Array.isArray(bgArr) && bgArr.length >= 3) {
+    const r = +bgArr[0] || 0, g = +bgArr[1] || 0, b = +bgArr[2] || 0;
+    const lum = (r * 299 + g * 587 + b * 114) / 1000;
+    if (lum < 120) return '#56B892';
+    // 배경 톤에서 채도와 대비를 살린 강조색 도출
+    const dr = Math.max(45, Math.min(215, Math.round(r * 0.72 + (r > g && r > b ? 25 : -10))));
+    const dg = Math.max(45, Math.min(215, Math.round(g * 0.72 + (g > r ? 18 : -10))));
+    const db = Math.max(45, Math.min(215, Math.round(b * 0.72 + (b > r ? 22 : -10))));
+    if (Math.abs(dr - dg) < 12 && Math.abs(dg - db) < 12) return '#46688F';
+    return rgbArrToHex([dr, dg, db], '#46688F');
+  }
+  return '#46688F';
 }
 
 function syncWidgetData() {
@@ -140,29 +154,109 @@ function syncWidgetData() {
 
     const td = ymd(new Date());
     const evs = itemsOn(td).map(i => ({
+      id: i.id,
+      kind: i.kind || 'event',
+      kindLabel: kindOf(i.kind).label,
       time: fmtTime(i.time),
       sort: i.time || '99:99',
       title: i.title || '',
-      done: !!i.done
+      detail: i.detail || '',
+      done: !!i.done,
+      lockScreen: !!i.lockScreen
     }));
     (S.reps || []).forEach(r => {
       if (!repOn(r, td)) return;
       if (S.skip && S.skip[td + '|' + r.id]) return;
       evs.push({
+        id: 'rep_' + r.id,
+        kind: 'event',
+        kindLabel: '일정',
         time: fmtTime(r.time),
         sort: r.time || '99:99',
         title: r.title || '',
-        done: !!(S.rdone && S.rdone[td + '|' + r.id])
+        detail: r.detail || '',
+        done: !!(S.rdone && S.rdone[td + '|' + r.id]),
+        lockScreen: false
       });
     });
     evs.sort((a, b) => a.sort.localeCompare(b.sort));
     const items = evs.map(({ time, title, done }) => ({ time, title, done }));
 
-    const bgColor = rgbArrToHex(S.cfg && S.cfg.bg, '#FAF8F4');
-    const txColor = rgbArrToHex(S.cfg && S.cfg.tx, '#2B2A27');
+    const cfg = S.cfg || {};
+    const lFilter = cfg.lockScreenFilter || 'selected';
+    const hideDone = !!cfg.lockScreenHideDone;
+    const pinnedAll = (S.items || [])
+      .filter(i => !!i.lockScreen)
+      .slice()
+      .sort((a, b) => {
+        if (a.date === td && b.date !== td) return -1;
+        if (b.date === td && a.date !== td) return 1;
+        if (a.date !== b.date) return (b.date || '').localeCompare(a.date || '');
+        return (a.time || '99:99').localeCompare(b.time || '99:99');
+      })
+      .map(i => ({
+        id: i.id,
+        kind: i.kind || 'event',
+        kindLabel: kindOf(i.kind).label,
+        time: fmtTime(i.time),
+        title: i.title || '',
+        detail: i.detail || '',
+        done: !!i.done,
+        lockScreen: true
+      }));
+
+    let lockPool = [];
+    if (lFilter === 'selected') {
+      lockPool = pinnedAll;
+    } else if (lFilter === 'memo_thought') {
+      const seen = new Set();
+      pinnedAll.concat(evs).forEach(x => {
+        if ((x.kind === 'memo' || x.kind === 'thought') && !seen.has(x.id)) {
+          seen.add(x.id);
+          lockPool.push(x);
+        }
+      });
+    } else if (lFilter === 'event') {
+      const seen = new Set();
+      pinnedAll.concat(evs).forEach(x => {
+        if (x.kind === 'event' && !seen.has(x.id)) {
+          seen.add(x.id);
+          lockPool.push(x);
+        }
+      });
+    } else {
+      const seen = new Set();
+      pinnedAll.concat(evs).forEach(x => {
+        if (!seen.has(x.id)) {
+          seen.add(x.id);
+          lockPool.push(x);
+        }
+      });
+    }
+    const lockItems = lockPool
+      .filter(x => !hideDone || !x.done)
+      .map(({ kind, kindLabel, time, title, detail, done }) => ({ kind, kindLabel, time, title, detail, done }));
+
+    const lockScreenEnabled = cfg.lockScreenShow !== false;
+    const bgColor = rgbArrToHex(cfg.bg, '#FAF8F4');
+    const txColor = rgbArrToHex(cfg.tx, '#2B2A27');
+    const lockScreenColor = resolveLockAccentHex(cfg.bg, cfg.lockScreenColor || 'theme');
+    const lockScreenShape = cfg.lockScreenShape || 'circle';
+    const lockScreenContent = cfg.lockScreenContent || 'title_detail';
     const nd = typeof nearestDday === 'function' ? nearestDday() : null;
-    const dday = nd ? `⏳ ${nd.title} ${nd.label}` : '';
-    da.updateWidget({ date: td, items, bgColor, txColor, dday }).catch(() => {});
+    const dday = nd ? `${nd.title} ${nd.label}` : '';
+    da.updateWidget({
+      date: td,
+      items,
+      lockItems,
+      lockScreenEnabled,
+      lockScreenColor,
+      lockScreenShape,
+      lockScreenContent,
+      bgColor,
+      txColor,
+      dday
+    }).catch(() => {});
   } catch (e) {}
 }
 
@@ -222,7 +316,7 @@ function itemsOn(d) {
   return S.items.filter(i => i.date === d).sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
 }
 function addItem(o) {
-  S.items.push(Object.assign({ id: uid(), kind: 'event', time: null, alarm: null, done: false, detail: '' }, o));
+  S.items.push(Object.assign({ id: uid(), kind: 'event', lockScreen: false, time: null, alarm: null, done: false, detail: '' }, o));
   save();
 }
 function updItem(id, p) {
@@ -270,12 +364,25 @@ function shift(k, n) {
   d.setDate(d.getDate() + n);
   return ymd(d);
 }
-const star = c => `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" style="vertical-align:-1px"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" fill="${c}"/></svg>`;
+const ITEM_KINDS = {
+  event:   { label: '일정', placeholder: '일정을 적어요 (눌러서 글쓰기)', cls: 'ev', color: 'var(--ev)' },
+  thought: { label: '생각', placeholder: '생각을 적어요 (눌러서 글쓰기)', cls: 'th', color: 'var(--th)' },
+  memo:    { label: '메모', placeholder: '메모를 적어요 (눌러서 글쓰기)', cls: 'mm', color: 'var(--mm)' }
+};
+const kindOf = k => ITEM_KINDS[k] || ITEM_KINDS.event;
+
+const star = (fill, stroke) => `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" style="vertical-align:-1px"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" fill="${fill}"${stroke?` stroke="${stroke}" stroke-width="2"`:''}/></svg>`;
 function dotsFor(k) {
   const it = itemsOn(k);
   if (!it.length) return '';
-  if (it.length >= 5) return star(it.every(i => i.done) ? 'var(--ok)' : 'var(--no)');
-  return it.slice(0, 4).map(i => `<i class="${i.done ? 'y' : 'n'}"></i>`).join('');
+  if (it.length >= 5) {
+    const allDone = it.every(i => i.done);
+    return allDone ? star('var(--ev)', '') : star('none', 'var(--ev)');
+  }
+  return it.slice(0, 4).map(i => {
+    const kd = kindOf(i.kind);
+    return `<i class="${kd.cls}${i.done ? ' dn' : ''}"></i>`;
+  }).join('');
 }
 
 function repOn(r, k) {

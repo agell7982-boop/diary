@@ -48,17 +48,6 @@ function hasPendingAlarms(){
   });
   if(hasRep)return true;
 
-  // 3) 하루 일정 조절 알림
-  const dr = S.cfg && S.cfg.dailyRoutine;
-  if(dr && dr.enabled && dr.time){
-    const drDateTime = new Date(`${td}T${dr.time}:00`).getTime();
-    if(!isNaN(drDateTime)){
-      if(drDateTime > (now-60000) && drDateTime < oneDayLater && !fired[`daily_routine_${td}_${dr.time}`]){
-        return true;
-      }
-    }
-  }
-
   return false;
 }
 

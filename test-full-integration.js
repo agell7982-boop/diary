@@ -288,15 +288,45 @@ async function runTest() {
     const cardHtmlWeb = accCardHTML();
     console.log('Web accCardHTML contains [Google로 간편 로그인]:', cardHtmlWeb.includes('Google로 간편 로그인'));
 
-    // Test Daily Routine Reminder
-    console.log("=== DAILY ROUTINE REMINDER TEST ===");
-    console.log('Daily Routine initial enabled:', S.cfg.dailyRoutine.enabled);
-    A.drtog();
-    console.log('Daily Routine after drtog:', S.cfg.dailyRoutine.enabled);
-    A.drsave();
-    console.log('Daily Routine after drsave:', S.cfg.dailyRoutine.time, S.cfg.dailyRoutine.msg);
-    A.drtest();
-    console.log('Daily Routine drtest triggered successfully');
+    // Test Schedule Kind & Lockscreen Selection + Dots
+    console.log("=== SCHEDULE KIND & LOCKSCREEN TEST ===");
+    A.kindtog();
+    A.setkind({ k: 'memo' });
+    if (DR.kind !== 'memo') throw new Error('Kind selection failed');
+    const bar = barHTML();
+    if (!bar.includes('data-a="new"') || !bar.includes('ib-write')) throw new Error('Bottom bar should open full write sheet');
+    addItem({ date: sel, kind: 'thought', lockScreen: true, title: '테스트 생각', detail: '생각 본문' });
+    addItem({ date: sel, kind: 'memo', lockScreen: true, title: '테스트 메모', detail: '메모 본문' });
+    const dotsUn = dotsFor(sel);
+    if (!dotsUn.includes('class="ev dn"') || !dotsUn.includes('class="th"') || !dotsUn.includes('class="mm"')) {
+      throw new Error('Calendar dots missing kind classes: ' + dotsUn);
+    }
+    const listHtml = itemsListHTML();
+    if (listHtml.includes('kind-tag')) throw new Error('Old rectangular kind-tag should not appear in list');
+    if (!listHtml.includes('ck th') || !listHtml.includes('ck mm')) throw new Error('Circle kind classes missing on checklist');
+    A.done({ id: S.items.find(x => x.kind === 'memo').id });
+    if (!dotsFor(sel).includes('class="mm dn"')) throw new Error('Done state dot class missing');
+
+    openSheet(null, 'new');
+    if (!T.full) throw new Error('Full sheet did not open');
+    A.skindtog();
+    A.tkind({ k: 'memo' });
+    A.tlocktog();
+    if (T.kind !== 'memo' || !T.lockScreen) throw new Error('Sheet vertical kind or lock toggle failed');
+    closeSheet();
+
+    // Test Theme & Lockscreen Settings
+    console.log("=== THEME & LOCKSCREEN SETTINGS TEST ===");
+    SET_SEC_OPEN.theme = true;
+    const setView = setHTML();
+    if (!setView.includes('화면 테마 & 잠금화면 표시')) throw new Error('Settings theme & lockscreen card title missing');
+    if (setView.includes('하루 일정 조절 알림')) throw new Error('Removed daily routine card still present in settings');
+    A.lswcol({ c: '#D49B00' });
+    if (S.cfg.lockScreenColor !== '#D49B00') throw new Error('Lockscreen color update failed');
+    A.lswhidedone();
+    if (S.cfg.lockScreenHideDone !== true) throw new Error('Lockscreen hideDone toggle failed');
+    A.lswhidedone();
+    SET_SEC_OPEN.theme = false;
   `, ctx);
 
   console.log('\n--- 7. ALARM CHECKS & NATIVE SYNC ---');

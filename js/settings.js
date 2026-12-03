@@ -23,9 +23,34 @@ function refreshNativeAlarmStatus(){
     }
   }).catch(()=>{});
 }
-let SET_SEC_OPEN={account:false,theme:false,alarm:false,daily:false,font:false,lock:false};
+let SET_SEC_OPEN={account:false,theme:false,alarm:false,font:false,lock:false};
 const SOUND_NAMES={chime:'맑은 차임 (기본)',beep:'디지털 시계 비프',bell:'부드러운 종소리',marimba:'경쾌한 마림바',custom:'내 음원 파일'};
-const APP_CURRENT_VERSION = '3.1.1';
+const APP_CURRENT_VERSION = '3.2.0';
+const LOCK_COLOR_PRESETS = [
+  { id: 'theme', name: '테마 연동' },
+  { id: '#2E7D5B', name: '초록' },
+  { id: '#D64545', name: '빨강' },
+  { id: '#D49B00', name: '노랑' },
+  { id: '#46688F', name: '블루' },
+  { id: '#7B61B8', name: '보라' },
+  { id: '#2B2A27', name: '차콜' }
+];
+const LOCK_SHAPES = [
+  ['circle', '● 동그라미'],
+  ['rounded', '■ 둥근 네모'],
+  ['note', '📝 메모 카드']
+];
+const LOCK_FILTERS = [
+  ['selected', '일정에서 잠금화면 선택한 글만'],
+  ['all', '선택한 글 + 오늘 일정 전체'],
+  ['memo_thought', '메모·생각만'],
+  ['event', '일정만']
+];
+const LOCK_CONTENTS = [
+  ['title_detail', '제목 + 내용 미리보기'],
+  ['title', '제목만 깔끔히'],
+  ['title_time', '시간 + 제목']
+];
 let UPDATE_STATUS = {
   checked: false,
   hasUpdate: false,
@@ -266,7 +291,12 @@ function setHTML(){
   const isVolModified=TEMP_VOL!==null&&TEMP_VOL!==(S.cfg.alarmVol!==undefined?S.cfg.alarmVol:80);
   const isSndModified=(TEMP_SND!==null&&TEMP_SND!==(S.cfg.alarmSound||'chime'))||isVolModified;
   const hasCustomAudio=!!S.cfg.customAudioName;
-  const dr=S.cfg.dailyRoutine||{enabled:false,time:'08:30',title:'하루 일정 조절 알림',msg:'오늘의 일정을 확인하고 하루 계획을 조절해 보세요! 📝'};
+  const lShow = S.cfg.lockScreenShow !== false;
+  const lFilter = S.cfg.lockScreenFilter || 'selected';
+  const lColor = S.cfg.lockScreenColor || 'theme';
+  const lShape = S.cfg.lockScreenShape || 'circle';
+  const lCont = S.cfg.lockScreenContent || 'title_detail';
+  const pinnedCnt = (S.items || []).filter(i => !!i.lockScreen && (!S.cfg.lockScreenHideDone || !i.done)).length;
 
   return `<div class="hd"><h1>설정</h1></div><div id="ls">
 
@@ -316,12 +346,12 @@ ${UPDATE_STATUS.hasUpdate ? `
   ` : ''}
 </div>
 
-<!-- 2. 화면 테마 & 색상 카드 -->
+<!-- 2. 화면 테마 & 잠금화면 표시 카드 -->
 <div class="set-card${SET_SEC_OPEN.theme?'':' closed'}">
-  ${secCardHead('theme', '🎨 화면 테마 & 색상', '배경색, 은은한 그라데이션, 다크모드 및 프리셋 테마', c.grad?'그라데이션 ON':'단색 배경')}
+  ${secCardHead('theme', '🎨 화면 테마 & 잠금화면 표시', '배경색, 그라데이션, 잠금화면 메모 색깔·모양·표시 설정', `${c.grad?'그라데이션':'단색'} · ${lShow?'잠금화면 켜짐':'잠금화면 꺼짐'}`)}
   ${SET_SEC_OPEN.theme ? `
     <div class="set-card-body">
-      <p class="set-card-desc">원하는 감성 테마를 터치하고 아래 <b>[색상 저장]</b>을 눌러주세요.</p>
+      <p class="set-card-desc">원하는 감성 테마를 터치하고 <b>[색상 저장]</b>을 누르면 앱 화면과 잠금화면 테마가 함께 바뀌어요.</p>
       
       <div class="presets">${GRAD_PRESETS.map((p,idx)=>`<button class="pbtn" data-a="preset" data-i="${idx}"><span class="pdot" style="background:linear-gradient(135deg,rgb(${p.bg}),rgb(${p.bg2}))"></span><span>${p.name}</span></button>`).join('')}</div>
 
@@ -345,6 +375,52 @@ ${UPDATE_STATUS.hasUpdate ? `
         <div style="flex:1"><span id="color-save-status" class="mu" style="font-size:12px">${isModified?'🎨 미리보기 중 (저장해야 유지돼요)':'현재 색상 적용됨'}</span></div>
         <button class="ch" data-a="cfgcancel">되돌리기</button>
         <button class="ch on" data-a="cfgsave">색상 저장</button>
+      </div>
+
+      <div class="set-col" style="margin-top:8px">
+        <div class="set-row" style="padding:4px 0;border-top:0">
+          <div style="padding-right:10px">
+            <div style="font-size:14px;font-weight:600">${typeof ICO!=='undefined'?ICO.lock:''} 잠금화면 메모·일정 표시</div>
+            <div class="mu" style="font-size:12px;margin-top:2px">일정에서 '잠금화면 표시'를 선택한 글(${pinnedCnt}건)을 잠금화면에 보여줘요.</div>
+          </div>
+          <button class="ch${lShow?' on':''}" data-a="lswtog" style="flex:none;white-space:nowrap">${lShow?'켜짐':'꺼짐'}</button>
+        </div>
+        ${lShow ? `
+          <div style="margin-top:10px;padding:10px 12px;border-radius:14px;background:var(--bg);border:1px solid var(--bd)">
+            <label class="mu" for="lsw-filter" style="display:block;font-size:12px;margin-bottom:4px">표시할 대상</label>
+            <select id="lsw-filter" class="in" style="min-height:38px;font-size:13px;margin:0 0 10px">
+              ${LOCK_FILTERS.map(([v,l])=>`<option value="${v}"${lFilter===v?' selected':''}>${l}</option>`).join('')}
+            </select>
+
+            <label class="mu" style="display:block;font-size:12px;margin-bottom:6px">잠금화면 표기 색깔</label>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+              ${LOCK_COLOR_PRESETS.map(p => {
+                const on = lColor === p.id;
+                const dotBg = p.id === 'theme'
+                  ? `linear-gradient(135deg,${rgbArrToHex(c.bg,'#FAF8F4')},${rgbArrToHex(c.bg2,'#DCE8F5')})`
+                  : p.id;
+                return `<button type="button" class="pc" data-a="lswcol" data-c="${p.id}" title="${p.name}" style="background:${dotBg};${on?'outline:2.5px solid var(--ac);outline-offset:2px;':''}">${p.id==='theme'?'<span style="font-size:11px;font-weight:700;color:var(--tx)">T</span>':''}</button>`;
+              }).join('')}
+              <span class="mu" style="font-size:12px">${(LOCK_COLOR_PRESETS.find(x=>x.id===lColor)||{}).name||'사용자 색상'}</span>
+            </div>
+
+            <label class="mu" for="lsw-shape" style="display:block;font-size:12px;margin-bottom:4px">잠금화면 표기 모양</label>
+            <select id="lsw-shape" class="in" style="min-height:38px;font-size:13px;margin:0 0 10px">
+              ${LOCK_SHAPES.map(([v,l])=>`<option value="${v}"${lShape===v?' selected':''}>${l}</option>`).join('')}
+            </select>
+
+            <label class="mu" for="lsw-content" style="display:block;font-size:12px;margin-bottom:4px">잠금화면 표시 형식</label>
+            <select id="lsw-content" class="in" style="min-height:38px;font-size:13px;margin:0 0 8px">
+              ${LOCK_CONTENTS.map(([v,l])=>`<option value="${v}"${lCont===v?' selected':''}>${l}</option>`).join('')}
+            </select>
+
+            <div class="set-row" style="padding:6px 0 0;min-height:36px">
+              <span style="font-size:13px">완료한 글은 잠금화면에서 숨기기</span>
+              <button type="button" class="ch${S.cfg.lockScreenHideDone?' on':''}" data-a="lswhidedone" style="min-height:32px;font-size:12px;padding:0 12px">${S.cfg.lockScreenHideDone?'숨김':'함께 표시'}</button>
+            </div>
+            <p class="mu" style="font-size:11px;margin:8px 0 0;line-height:1.4">💡 색깔과 모양은 잠금화면 알림 배지·글머리 및 홈 화면 위젯에도 함께 적용돼요.</p>
+          </div>
+        ` : ''}
       </div>
     </div>
   ` : ''}
@@ -466,40 +542,7 @@ ${UPDATE_STATUS.hasUpdate ? `
   ` : ''}
 </div>
 
-<!-- 4. 하루 일정 조절 알림 카드 -->
-<div class="set-card${SET_SEC_OPEN.daily?'':' closed'}">
-  ${secCardHead('daily', '📋 하루 일정 조절 알림', '매일 지정한 시간에 오늘의 일정을 점검하고 계획을 조절', dr.enabled ? `${fmtTime(dr.time)} 켜짐` : '꺼짐')}
-  ${SET_SEC_OPEN.daily ? `
-    <div class="set-card-body">
-      <div class="set-row">
-        <div>
-          <div style="font-size:14px;font-weight:500">매일 일정 조절 알림 받기</div>
-          <div class="mu" style="font-size:12px">지정한 시간에 오늘 일정 안내 팝업과 소리를 울려요.</div>
-        </div>
-        <button class="ch${dr.enabled?' on':''}" data-a="drtog">${dr.enabled?'켜짐':'꺼짐'}</button>
-      </div>
-
-      <div class="set-col" style="margin-top:6px">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-          <label class="mu" for="dr-time" style="font-size:13px;font-weight:500">알림 시간 직접 입력</label>
-          <span style="font-size:13px;font-weight:600;color:var(--ac)">${fmtTime(dr.time)}</span>
-        </div>
-        <input id="dr-time" class="in" type="text" inputmode="numeric" placeholder="예: 08:30 또는 8:30" value="${esc(dr.time||'08:30')}" aria-label="하루 일정 조절 알림 시간" style="margin-bottom:4px">
-        <p class="mu" style="font-size:11px;margin:0 0 10px">💡 시계 팝업 없이 원하는 시간을 키보드로 적어주세요 (예: 08:30, 8:30, 14:00)</p>
-
-        <label class="mu" for="dr-msg" style="font-size:13px;font-weight:500;display:block;margin-bottom:6px">알림 메시지 문구</label>
-        <input id="dr-msg" class="in" value="${esc(dr.msg||'오늘의 일정을 확인하고 하루 계획을 조절해 보세요! 📝')}" placeholder="알림 메시지를 입력하세요" aria-label="알림 메시지" style="margin-bottom:10px">
-
-        <div class="rw" style="gap:6px">
-          <button class="ch" style="flex:1" data-a="drtest">⚡ 알림 미리보기</button>
-          <button class="ch on" style="flex:1" data-a="drsave">설정 저장</button>
-        </div>
-      </div>
-    </div>
-  ` : ''}
-</div>
-
-<!-- 5. 글꼴 & 보기 설정 카드 -->
+<!-- 4. 글꼴 & 보기 설정 카드 -->
 <div class="set-card${SET_SEC_OPEN.font?'':' closed'}">
   ${secCardHead('font', '🔤 글꼴 & 보기 설정', '글자 크기 조절, 나만의 글꼴(TTF) 첨부, 음력 및 시간 표기', `${S.cfg.fs||15}px · ${S.cfg.showLunar!==false?'음력 켜짐':'음력 꺼짐'}`)}
   ${SET_SEC_OPEN.font ? `
@@ -637,6 +680,30 @@ A.cfgcancel=()=>{
 };
 
 A.fmt2=()=>{S.fmt12=!S.fmt12;save();render()};
+A.lswtog=async()=>{
+  if(isNativeApp() && window.Capacitor && window.Capacitor.isPluginAvailable('LocalNotifications')){
+    const { LocalNotifications } = window.Capacitor.Plugins;
+    try{
+      const perm = await LocalNotifications.checkPermissions();
+      if(perm.display !== 'granted') await LocalNotifications.requestPermissions();
+    }catch(e){}
+  }
+  S.cfg.lockScreenShow = S.cfg.lockScreenShow === false;
+  save();
+  render();
+  toast(S.cfg.lockScreenShow ? '잠금화면 메모·일정 표시가 켜졌어요' : '잠금화면 표시가 꺼졌어요');
+};
+A.lswcol=d=>{
+  S.cfg.lockScreenColor = d.c || 'theme';
+  save();
+  render();
+  toast('잠금화면 색상을 변경했어요');
+};
+A.lswhidedone=()=>{
+  S.cfg.lockScreenHideDone = !S.cfg.lockScreenHideDone;
+  save();
+  render();
+};
 A.lunartog=()=>{
   S.cfg.showLunar = S.cfg.showLunar === false;
   save();
@@ -1010,40 +1077,19 @@ A.closeupdmodal=()=>{
   if(modal)modal.remove();
 };
 
-/* 하루 일정 조절 알림 (데일리 루틴) 액션 핸들러 */
-A.drtog=()=>{
-  if(!S.cfg.dailyRoutine) S.cfg.dailyRoutine={ enabled:false, time:'08:30', title:'하루 일정 조절 알림', msg:'오늘의 일정을 확인하고 하루 계획을 조절해 보세요! 📝' };
-  S.cfg.dailyRoutine.enabled=!S.cfg.dailyRoutine.enabled;
-  save();
-  render();
-  toast(S.cfg.dailyRoutine.enabled ? '하루 일정 조절 알림이 켜졌어요 📋' : '하루 일정 조절 알림이 꺼졌어요');
-};
-
-A.drsave=()=>{
-  if(!S.cfg.dailyRoutine) S.cfg.dailyRoutine={ enabled:true, time:'08:30', title:'하루 일정 조절 알림', msg:'오늘의 일정을 확인하고 하루 계획을 조절해 보세요! 📝' };
-  const rawTime=($('dr-time')?.value||'').trim();
-  const normTime=normalizeTimeInput(rawTime);
-  if(!normTime){
-    toast('올바른 시간 형식으로 적어 주세요 (예: 08:30 또는 8:30)');
-    return;
+document.addEventListener('change', e => {
+  const id = e.target && e.target.id;
+  if (id === 'lsw-filter') {
+    S.cfg.lockScreenFilter = e.target.value || 'selected';
+    save(); render(); toast('잠금화면 표시 대상을 변경했어요');
+  } else if (id === 'lsw-shape') {
+    S.cfg.lockScreenShape = e.target.value || 'circle';
+    save(); render(); toast('잠금화면 모양을 변경했어요');
+  } else if (id === 'lsw-content') {
+    S.cfg.lockScreenContent = e.target.value || 'title_detail';
+    save(); render(); toast('잠금화면 표시 형식을 변경했어요');
   }
-  const m=($('dr-msg')?.value||'').trim()||'오늘의 일정을 확인하고 하루 계획을 조절해 보세요! 📝';
-  S.cfg.dailyRoutine.time=normTime;
-  S.cfg.dailyRoutine.msg=m;
-  S.cfg.dailyRoutine.enabled=true;
-  save();
-  if(typeof syncScheduledNotifications==='function') syncScheduledNotifications();
-  render();
-  toast(`매일 ${fmtTime(normTime)} 하루 일정 조절 알림이 설정되었어요 📋`);
-};
-
-A.drtest=()=>{
-  toast('2초 뒤 하루 일정 조절 알림이 울립니다 🔔');
-  setTimeout(()=>{
-    const dr=S.cfg.dailyRoutine||{ time:'08:30', title:'하루 일정 조절 알림', msg:'오늘의 일정을 확인하고 하루 계획을 조절해 보세요! 📝' };
-    triggerDailyRoutineAlarm(dr);
-  }, 2000);
-};
+});
 
 /* 커스텀 음원 파일 업로드 및 삭제 */
 const AF=document.createElement('input');AF.type='file';AF.accept='audio/*';AF.hidden=true;document.body.appendChild(AF);
